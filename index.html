@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pip vs Craww demo</title>
+<meta name="claude:search" content="A playable browser demo of one turn-based word battle in a painted storybook orchard: a fox hero spells words from a 4 by 4 board of wooden letter tiles to knock hearts off a crow boss, who pecks tiles grey on its turn. Both characters are cut-out puppets that bob, hop and flinch. Long words earn heal, shield and poison tiles, and a timed typing finisher ends the fight.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=IM+Fell+English&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#FAF4E6;--bark:#3E2216;--ember:#E06224;--teal:#478687;--sand:#F6DFBA}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#1d120b;overflow:hidden}
+body{font:500 16px/1.3 Fredoka,system-ui,sans-serif;color:var(--bark);display:grid;place-items:center}
+/* two fonts only (Sid 2026-12-24: "pick a few and use it everywhere"): Fredoka for all titles, names, buttons and labels; IM Fell English only for the story lines in the cutscene */
+h1,h2,h3,h4{font-family:Fredoka,system-ui,sans-serif}
+#wrap{width:100vw;height:100vh;display:grid;place-items:center}
+#stage{width:1600px;height:900px;position:relative;transform-origin:center;flex:none;overflow:hidden;border-radius:18px;background:#c99a62 url(assets/orchard.webp) center/cover no-repeat}
+#stage::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 40% 55% at 50% 62%,rgba(30,16,8,.22),transparent 70%);pointer-events:none}
+button{font:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:4px solid var(--teal);outline-offset:3px;border-radius:14px}
+img{user-select:none;-webkit-user-drag:none}
+/* name plates */
+.plate{position:absolute;top:18px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.plate.l{left:26px}.plate.r{right:26px;align-items:flex-end}
+.nameplate{position:relative;height:118px}
+.nameplate img{height:100%;display:block;filter:drop-shadow(0 4px 2px rgba(30,15,8,.35))}
+.nameplate h2{position:absolute;margin:0;top:50%;transform:translateY(-55%);color:var(--cream);font-size:34px;font-weight:700;letter-spacing:1px;text-shadow:0 3px 0 rgba(40,20,10,.65)}
+.plate.l h2{left:40%}
+.plate.r h2{left:41%;font-size:30px}
+.hearts{display:flex;gap:2px;flex-wrap:wrap;max-width:420px;padding:0 10px}
+.plate.r .hearts{justify-content:flex-end}
+.hearts img{height:40px;width:auto;filter:drop-shadow(0 2px 1px rgba(30,15,8,.4))}
+.status{display:flex;gap:8px;font-size:16px;padding:0 10px}
+.chip{background:var(--cream);border:2px solid var(--bark);border-radius:20px;padding:2px 12px}
+.chip.sh{border-color:var(--teal);color:#2f6566}.chip.po{border-color:#6c8d2c;color:#55701f}
+/* characters: whole-body images from the character sheets */
+.rig{position:absolute;pointer-events:none;z-index:2}
+.rig .shadow{position:absolute;left:50%;bottom:-14px;width:78%;height:30px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(rgba(35,18,8,.42),transparent 70%)}
+.puppet,.bob{position:absolute;inset:0;transform-origin:50% 100%}
+.puppet{transition:transform .45s cubic-bezier(.4,0,.2,1),filter .3s}
+.pose{position:absolute;bottom:0;display:none;filter:drop-shadow(0 3px 2px rgba(30,15,8,.25))}
+.rig[data-face=idle] .pose-idle,.rig[data-face=hurt] .pose-idle,.rig[data-face=happy] .pose-idle,.rig[data-face=stunned] .pose-idle,.rig[data-face=attack] .pose-attack{display:block}
+.rig.single .pose-idle{display:block}
+.bob{animation:bob 2.8s ease-in-out infinite alternate}
+@keyframes bob{from{transform:none}to{transform:translateY(-4px) scale(1.012,1.025)}}
+#craww .bob{animation-duration:3.2s;animation-delay:-1.3s}
+.puppet.atk{animation:atkR .7s cubic-bezier(.45,0,.3,1)}
+@keyframes atkR{0%{transform:none}18%{transform:translate(-10px,3px) scale(1.03,.96)}45%{transform:translate(95px,-55px) rotate(3deg)}62%{transform:translate(135px,0) scale(1.04,.96)}100%{transform:none}}
+#craww .puppet.atk{animation-name:atkL}
+/* hanging enemies: no ground shadow; the mask shard swings on its rope toward Pip and flashes its eye */
+#craww.hang .shadow{display:none}
+#craww.f-shard .bob::before{content:'';position:absolute;left:var(--rx);bottom:calc(100% - 6px);width:4px;margin-left:-2px;height:var(--rh);background:linear-gradient(90deg,#5b3d24,#8a6440,#5b3d24);border-radius:2px}
+#craww.f-shard .puppet.atk{animation-name:shardSwing;animation-duration:.8s;transform-origin:var(--rx) var(--py)}
+@keyframes shardSwing{0%{transform:none}25%{transform:rotate(-5deg)}52%{transform:rotate(12deg)}68%{transform:rotate(9deg)}100%{transform:none}}
+#craww .eyeflash{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:radial-gradient(#eaffd0 0,#8dff62 30%,rgba(90,230,70,.45) 55%,transparent 72%);opacity:0;pointer-events:none;mix-blend-mode:screen}
+#craww.f-shard .puppet.atk .eyeflash{animation:eyeFlash .8s ease-out}
+@keyframes eyeFlash{0%,38%{opacity:0;transform:scale(.5)}55%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(1)}}
+@keyframes atkL{0%{transform:none}18%{transform:translate(10px,3px) scale(1.03,.96)}45%{transform:translate(-120px,-70px) rotate(-6deg)}62%{transform:translate(-170px,0) scale(1.04,.95) rotate(-3deg)}100%{transform:none}}
+.puppet.hit{animation:hit .6s ease-out}
+@keyframes hit{0%{transform:none;filter:none}15%{transform:translate(-14px,2px) scale(1.04,.95);filter:brightness(1.45) saturate(.6)}40%{transform:translate(8px,0) scale(.98,1.02);filter:brightness(1.1)}70%{transform:translate(-3px,0);filter:none}100%{transform:none}}
+#craww .puppet.hit{animation-name:hitC}
+@keyframes hitC{0%{transform:none;filter:none}15%{transform:translate(14px,2px) scale(1.04,.95);filter:brightness(1.6) saturate(.6)}40%{transform:translate(-8px,0) scale(.98,1.02);filter:brightness(1.15)}70%{transform:translate(3px,0);filter:none}100%{transform:none}}
+.puppet.stun{transform:rotate(-7deg) translate(14px,10px) scale(1,.97);filter:saturate(.75) brightness(.95)}
+.puppet.stun .bob{animation:wob 2.4s ease-in-out infinite alternate}
+@keyframes wob{from{transform:rotate(-2deg)}to{transform:rotate(3deg)}}
+.puppet.down{animation:down .8s cubic-bezier(.5,0,.75,0) forwards}
+@keyframes down{to{transform:translate(70px,18px) rotate(80deg);filter:saturate(.6) brightness(.9)}}
+.puppet.down .bob{animation:none}
+.puppet.win .bob{animation:hop .8s ease-in-out infinite alternate}
+@keyframes hop{from{transform:none}to{transform:translateY(-34px)}}
+.puppet.slump{transform:rotate(-6deg) translate(-10px,14px) scale(1,.96)}
+.puppet.slump .bob{animation-duration:3.6s}
+.float{position:absolute;font-size:42px;font-weight:700;color:#d9452b;-webkit-text-stroke:2px var(--cream);paint-order:stroke;animation:up 1.1s ease forwards;pointer-events:none;white-space:nowrap;z-index:6}
+.float.g{color:#3d8a4a}.float.t{color:var(--teal)}
+@keyframes up{to{transform:translateY(-90px);opacity:0}}
+/* centre column */
+#log{position:absolute;left:50%;transform:translateX(-50%);top:22px;width:600px;min-height:40px;background:rgba(250,244,230,.94);border:3px solid var(--bark);border-radius:16px;padding:7px 18px;font-size:19px;text-align:center;box-shadow:0 4px 0 rgba(40,20,10,.45);z-index:3}
+#mid{position:absolute;left:50%;transform:translateX(-50%);top:178px;display:flex;flex-direction:column;align-items:center;gap:12px;z-index:3}
+#boardwrap{position:relative;padding:18px;border:24px solid transparent;border-image:url(assets/ui_board_frame.webp) 34 / 24px stretch;background:#5b3a24 padding-box;border-radius:18px;box-shadow:0 14px 22px rgba(25,12,5,.45)}
+#log{transition:opacity .45s ease,transform .45s ease}
+#log.gone{opacity:0;transform:translateX(-50%) translateY(-8px);pointer-events:none}
+#hint{position:absolute;left:50%;top:-36px;transform:translateX(-50%);background:var(--cream);border:3px solid var(--bark);border-radius:20px;padding:3px 18px;font-size:19px;font-weight:600;white-space:nowrap;box-shadow:0 3px 0 rgba(40,20,10,.45);z-index:2}
+#hint:empty{display:none}
+#board{display:grid;grid-template-columns:repeat(4,108px);gap:8px}
+.tile{position:relative;width:108px;height:108px;display:grid;place-items:center;transition:transform .1s}
+.tile .tb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.tile .ch{position:relative;font-size:52px;font-weight:600;color:var(--bark);margin-top:-9px;text-shadow:0 2px 0 rgba(255,250,235,.7)}
+.tile .v{position:absolute;right:15px;bottom:20px;font-size:14px;font-weight:600;color:#8a6343}
+.tile:hover:not(.used):not(.hushed){transform:translateY(-4px)}
+.tile.used .ch{color:#b4451a}
+.tile.used .tb{top:44%}
+.tile.used .ch,.tile.used .v{transform:translateY(-8px)}
+.tile.hushed{cursor:not-allowed}
+.tile.hushed .ch{color:#5e5853;text-shadow:none}.tile.hushed .v{color:#5e5853}
+.tile.strong .tb{filter:drop-shadow(0 0 6px #ffc94a) drop-shadow(0 0 3px #ffc94a)}
+.tile.new{animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.3)}}
+.tile.peck{animation:peck .5s ease-out}
+@keyframes peck{0%{transform:translateY(10px) scale(.9)}30%{transform:translateY(-4px)}60%{transform:none}}
+#wordrow{display:flex;gap:14px;align-items:center}
+#word{width:420px;height:88px;background:url(assets/ui_word_bar.webp) center/100% 100% no-repeat;display:flex;align-items:center;padding:0 46px;gap:6px;font-size:38px;font-weight:600;letter-spacing:2px;overflow:hidden;cursor:pointer;filter:drop-shadow(0 4px 3px rgba(30,15,8,.35))}
+#word.bad{color:#9b6b52}
+#word.ok{color:#2c6061}
+#word small{font-size:17px;font-weight:500;color:#7a5a45;letter-spacing:0;margin-left:auto;white-space:nowrap}
+#atk{width:190px;height:89px;background:url(assets/ui_btn_attack.webp) center/100% 100% no-repeat;color:var(--cream);font-size:30px;font-weight:700;letter-spacing:1px;text-shadow:0 3px 0 rgba(90,30,8,.6);filter:drop-shadow(0 4px 3px rgba(30,15,8,.35))}
+#atk:active:not([disabled]):not(.nope){background-image:url(assets/ui_btn_attack_pressed.webp);padding-top:4px}
+#atk[disabled],#atk.nope{filter:grayscale(.75) brightness(.92);cursor:default;opacity:.85}
+#shuf{width:88px;height:88px;background:url(assets/ui_btn_shuffle.webp) center/100% 100% no-repeat;display:grid;place-items:center;filter:drop-shadow(0 4px 3px rgba(30,15,8,.35))}
+#shuf svg{width:44px;height:44px}
+#shuf:active:not([disabled]){background-image:url(assets/ui_btn_shuffle_pressed.webp)}
+#shuf[disabled]{filter:grayscale(.7);cursor:default;opacity:.85}
+#help{position:absolute;left:22px;bottom:14px;font-size:14px;color:var(--cream);max-width:430px;line-height:1.35;background:rgba(40,22,12,.62);padding:7px 12px;border-radius:12px;z-index:3}
+#help b{color:#ffd9a8}
+#mute{position:absolute;right:20px;bottom:52px;width:60px;height:60px;z-index:4;filter:drop-shadow(0 3px 2px rgba(30,15,8,.4))}
+#mute img{width:100%;height:100%;display:block}
+#mute.off img{filter:grayscale(1) brightness(.75)}
+#mute.off::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:6px;margin-top:-3px;background:#b4451a;border-radius:3px;transform:rotate(-45deg);box-shadow:0 0 0 2px var(--cream)}
+#tune{position:absolute;right:22px;bottom:14px;font-size:14px;color:var(--cream);background:rgba(40,22,12,.62);padding:5px 12px;border-radius:12px;z-index:3}
+/* overlays */
+.ov{position:absolute;inset:0;background:rgba(30,16,8,.5);display:grid;place-items:center;z-index:7}
+.ov[hidden]{display:none}
+.card{border:44px solid transparent;border-image:url(assets/ui2_menu_panel.webp) 46 fill / 44px stretch;padding:4px 18px;width:700px;text-align:center;filter:drop-shadow(0 12px 12px rgba(20,10,5,.5))}
+.card h1{margin:0 0 6px;font-size:44px;line-height:1.05;color:var(--ember);text-shadow:0 2px 0 rgba(62,34,22,.25)}
+.card p{margin:6px 0 16px;font-size:20px}
+#fin{background:rgba(30,16,8,.25);place-items:start center;padding-top:150px}
+#flist{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0 14px}
+#flist span{font-size:28px;font-weight:600;padding:4px 14px;border-radius:12px;background:var(--sand)}
+#flist span.done{background:var(--teal);color:var(--cream);text-decoration:line-through}
+#flist span.cur{outline:4px solid var(--ember)}
+#fbar{position:relative;height:70px;margin:0 0 12px 34px}
+#fbar .fr{position:absolute;inset:0;width:100%;height:100%}
+#fbar .fl{position:absolute;left:3.2%;top:30%;width:93.6%;height:40%;clip-path:inset(0 0 0 0)}
+#fbar .hg{position:absolute;left:-42px;top:4px;height:62px}
+#finput{font:600 32px Fredoka,sans-serif;width:100%;padding:10px 16px;border:4px solid var(--bark);border-radius:16px;background:#fffaf0;color:var(--bark);text-align:center}
+#finput.wrong{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-10px)}50%{transform:translateX(9px)}75%{transform:translateX(-5px)}}
+.wide{width:250px;height:100px;background:url(assets/ui2_btn_wide.webp) center/100% 100% no-repeat;color:var(--cream);font-size:28px;font-weight:700;text-shadow:0 3px 0 rgba(90,30,8,.6)}
+.wide:active{background-image:url(assets/ui2_btn_wide_pressed.webp)}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bark);color:var(--cream);font-size:28px;z-index:9;border-radius:18px}
+/* tutorial tips (crow chick fight) */
+#tip{position:absolute;left:50%;top:86px;transform:translateX(-50%);width:660px;background:var(--cream);border:3px solid var(--ember);border-radius:16px;padding:8px 18px 10px;display:flex;align-items:center;gap:14px;box-shadow:0 5px 0 rgba(40,20,10,.4);z-index:5;animation:tipIn .35s cubic-bezier(.3,1.4,.5,1),tipPulse .7s ease-in-out .35s 3}
+#tip[hidden]{display:none}
+#tip::after{content:"";position:absolute;left:50%;bottom:-14px;margin-left:-12px;border:12px solid transparent;border-bottom:0;border-top:14px solid var(--ember)}
+#tip .tn{flex:none;font-size:14px;font-weight:600;color:var(--cream);background:var(--ember);border-radius:12px;padding:2px 10px}
+#tipT{margin:0;flex:1;font-size:21px;line-height:1.25}
+#tipOk{flex:none;background:var(--teal);color:var(--cream);font-size:18px;font-weight:600;border-radius:12px;padding:6px 16px;box-shadow:0 3px 0 #2f5d5e}
+#tipOk[hidden]{display:none}
+@keyframes tipIn{from{transform:translateX(-50%) translateY(-10px);opacity:0}}
+@keyframes tipPulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.06)}}
+#skipTut{position:absolute;left:22px;bottom:14px;font-size:16px;font-weight:600;color:var(--cream);background:rgba(40,22,12,.72);padding:8px 16px;border-radius:12px;z-index:4}
+#skipTut[hidden]{display:none}
+#skipTut[disabled]{opacity:.5;cursor:default}
+#help[hidden]{display:none}
+#stage.tut #hint{display:none}
+.tut-glow{animation:glow 1.3s ease-in-out infinite alternate}
+#board.tut-glow{animation:none}
+#boardwrap.tut-glow{animation:glowB 1.3s ease-in-out infinite alternate}
+@keyframes glow{from{filter:drop-shadow(0 0 0 rgba(255,201,74,0))}to{filter:drop-shadow(0 0 10px #ffc94a) drop-shadow(0 0 4px #ffc94a)}}
+@keyframes glowB{from{box-shadow:0 14px 22px rgba(25,12,5,.45),0 0 0 0 rgba(255,201,74,0)}to{box-shadow:0 14px 22px rgba(25,12,5,.45),0 0 0 8px rgba(255,201,74,.75)}}
+
+/* ---------- home screens: title, rune tower hub, forest map ---------- */
+.scr{position:absolute;inset:0;z-index:8;background:#2a1a10 center/cover no-repeat;overflow:hidden}
+.scr[hidden]{display:none}
+#title{background-image:url(assets/title_shot5.webp)}
+#title::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(30,16,8,.35),transparent 38%,transparent 62%,rgba(30,16,8,.5))}
+#logo{--logo-font:'IM Fell English'; /* Sid's pick 2026-12-24 */position:absolute;left:800px;top:24px;width:580px;transform:translateX(-50%);filter:drop-shadow(0 8px 6px rgba(30,15,8,.4))}
+#logo img{display:block;width:100%}
+#logo b,#logo span{font-family:var(--logo-font,Fredoka),system-ui,sans-serif;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:var(--bark);font-weight:700;paint-order:stroke;text-shadow:0 4px 3px rgba(30,15,8,.45)}
+#logo b{left:48.6%;top:40%;font-size:90px;line-height:1;letter-spacing:2px;font-weight:400;-webkit-text-stroke:7px var(--cream)}
+#logo span{left:48.6%;top:68.6%;font-size:40px;letter-spacing:1px;font-weight:400;-webkit-text-stroke:3px var(--cream);text-shadow:0 2px 1px rgba(30,15,8,.25)}
+#titleBtns{position:absolute;left:800px;top:420px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:14px}
+.scr .wide{position:relative}
+.wide.alt{filter:saturate(.55) brightness(.96)}
+.gear{position:absolute;top:22px;right:24px;width:78px;height:78px;z-index:2;filter:drop-shadow(0 3px 2px rgba(30,15,8,.45))}
+.gear img,.back img,#gearF img{width:100%;height:100%;display:block}
+.back{position:absolute;top:22px;left:24px;width:78px;height:78px;z-index:2;filter:drop-shadow(0 3px 2px rgba(30,15,8,.45))}
+.gear:active,.back:active,#gearF:active{transform:scale(.94)}
+.banner{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:var(--cream);border:4px solid var(--bark);border-radius:20px;padding:6px 30px;font-size:34px;font-weight:700;color:var(--bark);box-shadow:0 5px 0 rgba(40,20,10,.45);white-space:nowrap}
+/* hub */
+#hub{background-image:url(assets/hub_rune_tower_v2.webp)}
+#hub::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 70% 80% at 50% 55%,transparent 55%,rgba(30,16,8,.3))}
+#hubPip{position:absolute;left:1010px;bottom:44px;height:380px;filter:drop-shadow(0 6px 4px rgba(20,10,5,.45))}
+/* relics hang on chains from the centre of the upstairs balcony (its underside is at y ~345 in the art) */
+#relics{position:absolute;inset:0;pointer-events:none}
+.relic{position:absolute;width:120px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.relic .chain{width:6px;background:repeating-linear-gradient(180deg,transparent 0 1px,#5a4a3c 1px 7px,transparent 7px 9px);filter:drop-shadow(0 1px 0 rgba(250,244,230,.35))}
+.relic .slot{position:relative;width:96px;height:96px;background:url(assets/ui2_relic_slot.webp) center/100% 100% no-repeat;display:grid;place-items:center;filter:drop-shadow(0 6px 5px rgba(30,15,8,.45));animation:sway 3.6s ease-in-out infinite alternate;transform-origin:50% -40px}
+.relic:nth-child(2n) .slot{animation-delay:-1.4s}
+@keyframes sway{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+.relic .slot img{width:54px;height:54px;object-fit:contain;opacity:.75}
+.relic.earned .slot{filter:drop-shadow(0 0 8px rgba(255,201,74,.7)) drop-shadow(0 6px 5px rgba(30,15,8,.4))}
+.relic.earned .slot img{opacity:1;width:62px;height:62px}
+.relic .slot{pointer-events:auto;cursor:help}
+.relic .slot:focus-visible{outline:4px solid var(--teal);outline-offset:4px;border-radius:50%}
+.relic.earned .slot::before{content:'';position:absolute;inset:-18px;border-radius:50%;background:radial-gradient(circle,rgba(255,201,74,.32) 0 38%,rgba(255,201,74,0) 70%);z-index:-1}
+@keyframes relicGlow{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+#relicTip{position:absolute;width:250px;background:var(--cream);border:3px solid var(--bark);border-radius:14px;padding:10px 14px 12px;box-shadow:0 5px 0 rgba(40,20,10,.35),0 10px 22px rgba(30,15,8,.35);pointer-events:none;opacity:0;transform:translateY(-50%) scale(.96);transition:opacity .14s,transform .14s;z-index:5}
+#relicTip.on{opacity:1;transform:translateY(-50%) scale(1)}
+#relicTip::before{content:'';position:absolute;top:50%;width:16px;height:16px;background:var(--cream);border:3px solid var(--bark);transform:translateY(-50%) rotate(45deg)}
+#relicTip.r::before{left:-11px;border-right:0;border-top:0}
+#relicTip.l::before{right:-11px;border-left:0;border-bottom:0}
+#relicTip h4{margin:0 0 4px;font:700 22px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.3px}
+#relicTip p{margin:0;font-size:17px;line-height:1.3}
+#relicTip .st{margin-top:7px;font-size:14px;font-weight:600;color:#7a5a44}
+#relicTip.earned .st{color:#9a6212}
+.relic .tag{max-width:112px;margin-top:6px;background:rgba(250,244,230,.94);border:2px solid var(--bark);border-radius:9px;padding:2px 8px;font-size:14px;font-weight:600;line-height:1.15;text-align:center;box-shadow:0 2px 0 rgba(40,20,10,.35)}
+.relic.earned .tag{border-color:#c98a2a;color:#7a4a10}
+/* equipped relics (up to two): bright gold ring in the tower, and a small tray under Pip's hearts in fights */
+.relic.equipped .slot::after{content:'';position:absolute;inset:3px;border-radius:50%;border:4px solid #ffe08a;box-shadow:0 0 14px 3px rgba(255,214,102,.85),inset 0 0 10px rgba(255,214,102,.55);pointer-events:none}
+.relic .tag .eq{display:block;font-size:12px;font-weight:700;color:#2f6566;letter-spacing:.3px}
+.relbar{display:flex;gap:8px;padding:2px 6px}
+.relbar .rb{width:54px;height:54px;padding:0;border-radius:50%;border:3px solid #c98a2a;background:rgba(250,244,230,.94);display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 0 rgba(40,20,10,.35)}
+.relbar .rb img{width:38px;height:38px;object-fit:contain}
+.relbar .rb.passive{cursor:default}
+.relbar .rb.used{opacity:.4;filter:grayscale(1);cursor:default}
+.relbar .rb.pick{border-color:var(--teal);box-shadow:0 0 0 5px rgba(71,134,135,.55)}
+#board.picking .tile:not(.hushed){outline:3px dashed #f6d36a;outline-offset:-4px}
+.tile.guard{outline:4px solid #e6b33c;outline-offset:-4px}
+.tile.guard::after{content:'';position:absolute;right:-8px;top:-10px;width:36px;height:36px;background:url(assets/relic_seal.webp) center/contain no-repeat;pointer-events:none}
+#toMap{position:absolute;left:806px;top:722px;transform:translateX(-50%);width:280px}
+#toMap:active{transform:translateX(-50%)}
+/* map */
+#map{background-image:url(assets/map.webp)}
+#trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#trail path{fill:none;stroke:rgba(62,34,22,.6);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 13}
+#trail path.lk{stroke:rgba(62,34,22,.28)}
+.stop{position:absolute;width:62px;height:62px;transform:translate(-50%,-50%);background:center/contain no-repeat;filter:drop-shadow(0 4px 3px rgba(20,10,5,.5));transition:transform .15s}
+.stop.boss{width:86px;height:86px}
+.stop.mz{width:112px;height:88px}
+.stop.locked{background-image:url(assets/map_stop_locked.webp);cursor:default}
+.stop.cleared{background-image:url(assets/map_stop_cleared.webp)}
+.stop.current{background-image:url(assets/map_stop_current.webp);animation:stopPulse 1.2s ease-in-out infinite alternate}
+.stop.mz{background-image:url(assets/map_stop_boss.webp)}
+.stop.mz.locked{filter:grayscale(.6) brightness(.8) drop-shadow(0 4px 3px rgba(20,10,5,.5))}
+.stop:not(.locked):hover{transform:translate(-50%,-50%) scale(1.08)}
+@keyframes stopPulse{from{filter:drop-shadow(0 4px 3px rgba(20,10,5,.5))}to{filter:drop-shadow(0 0 14px #ffc94a) drop-shadow(0 4px 3px rgba(20,10,5,.5))}}
+.area{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;background:var(--cream);border:3px solid var(--bark);border-radius:16px;padding:3px 14px;font-size:20px;font-weight:700;white-space:nowrap;box-shadow:0 4px 0 rgba(40,20,10,.45);pointer-events:none}
+.area.locked{background:#d8d1c4;color:#5e5853;border-color:#5e5853}
+.area.locked::before{content:"";width:24px;height:24px;background:url(assets/map_stop_locked.webp) center/contain no-repeat}
+/* settings */
+#settings{z-index:11}
+#settings .card{width:560px;position:relative}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:20px;font-size:24px;font-weight:600;padding:10px 6px;border-bottom:2px dashed rgba(62,34,22,.25);text-align:left}
+.tog{width:118px;height:73px;background:url(assets/ui2_toggle_on.webp) center/contain no-repeat}
+.tog[aria-checked=false]{background-image:url(assets/ui2_toggle_off.webp)}
+#setClose{position:absolute;right:-30px;top:-30px;width:64px;height:64px}
+#setClose img{width:100%;height:100%}
+#setLeave{margin-top:14px}
+.seg{display:flex;border:3px solid var(--bark);border-radius:14px;overflow:hidden}
+.seg button{padding:7px 14px;font-size:19px;font-weight:600;background:var(--cream);color:var(--bark);border-left:2px solid rgba(62,34,22,.35)}
+.seg button:first-child{border-left:0}
+.seg button[aria-checked=true]{background:var(--ember);color:var(--cream)}
+#diffNote{margin:6px 0 0;font-size:15px;color:#7a5a45}
+#setLeave[hidden]{display:none}
+#fin:not([hidden])~#gearF{display:none}
+#fightBack{position:absolute;right:164px;bottom:52px;width:60px;height:60px;z-index:4;filter:drop-shadow(0 3px 2px rgba(30,15,8,.4))}
+#fightBack img{width:100%;height:100%;display:block}
+#fightBack:active{transform:scale(.94)}
+#fin:not([hidden])~#fightBack{display:none}
+#gearF{position:absolute;right:92px;bottom:52px;width:60px;height:60px;z-index:4;filter:drop-shadow(0 3px 2px rgba(30,15,8,.4))}
+#tune{z-index:12}
+/* intro cutscene: 5 stills, one line of story text each */
+#intro{background:#1d120b;cursor:pointer}
+#intro img.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease}
+#intro img.still.on{opacity:1}
+#introText{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:1320px;min-height:60px;display:flex;align-items:center;gap:16px;padding:6px 8px 6px 28px;background:rgba(250,242,224,.78);border:3px solid rgba(62,34,22,.8);border-radius:16px;box-shadow:0 4px 10px rgba(20,10,5,.3)}
+#introLine{flex:1;margin:0;font-family:'IM Fell English',Georgia,serif;font-size:34px;line-height:1.1;text-shadow:0 0 6px rgba(250,242,224,.9);color:var(--bark);transition:opacity .45s}
+#introLine.fade{opacity:0}
+#introN{font-size:15px;font-weight:600;color:#7a5a45;white-space:nowrap}
+#introNext{width:150px;height:58px;font-size:21px}
+#introSkip{position:absolute;top:22px;right:24px;font-size:18px;font-weight:600;color:var(--cream);background:rgba(40,22,12,.72);padding:8px 18px;border-radius:12px;z-index:2}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div class="plate l"><div class="nameplate"><img src="assets/ui_plate_pip.webp" alt=""><h2>Pip</h2></div><div class="hearts" id="pipH" aria-label="Pip's hearts"></div><div class="status" id="pipS"></div><div class="relbar" id="relBar" aria-label="Equipped relics"></div></div>
+  <div class="plate r"><div class="nameplate"><img src="assets/ui_plate_boss.webp" alt=""><h2 id="foeName">Craww</h2></div><div class="hearts" id="crwH" aria-label="Craww's hearts"></div><div class="status" id="crwS"></div></div>
+
+  <div class="rig" id="pip" data-face="idle" data-base="idle" role="img" aria-label="Pip the fox"></div>
+  <div class="rig" id="craww" data-face="idle" data-base="idle" role="img" aria-label="Craww the Gag Crow"></div>
+
+  <div id="log" aria-live="polite">Loading the forest's words…</div>
+  <div id="mid">
+    <div id="boardwrap"><div id="hint" aria-live="polite"></div><div id="board" role="grid" aria-label="Letter tiles"></div></div>
+    <div id="wordrow">
+      <div id="word" aria-label="Your word"></div>
+      <button id="atk">Attack</button>
+      <button id="shuf" aria-label="Shuffle the letters (costs your turn)"><svg viewBox="0 0 24 24" fill="none" stroke="#FAF4E6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c2.5 0 4 1.5 5.5 5s3 5 5.5 5H21"/><path d="M18 14l3 3-3 3"/><path d="M3 17h3.5c1.4 0 2.5-.5 3.4-1.4M14.1 8.4C15 7.5 16.1 7 17.5 7H21"/><path d="M18 4l3 3-3 3"/></svg></button>
+    </div>
+  </div>
+
+  <div id="tip" hidden role="status"><span class="tn" id="tipN">Tip 1 of 6</span><p id="tipT"></p><button id="tipOk" hidden>Got it</button></div>
+  <button id="skipTut" hidden>Skip tutorial</button>
+  <div id="help"><b>How to play:</b> click tiles or type to spell a word (3+ letters, any tiles). <b>Enter</b> attacks, <b>Backspace</b> removes a letter, <b>Esc</b> clears. Rare letters hit harder. A 5-letter word earns a special tile, 7+ a gold one.</div>
+  <div id="tune">Demo build · Made by Siddharth</div>
+  <button id="mute" aria-pressed="true"><img src="assets/ui2_icon_sound.webp" alt=""></button>
+
+  <div class="ov" id="fin" hidden><div class="card">
+    <h1 id="finT">Craww is stunned!</h1>
+    <p id="finP">Type every word before the bar runs out. Each word you finish adds time.</p>
+    <div id="fbar"><img class="hg" src="assets/ui2_hourglass.webp" alt=""><img class="fr" src="assets/ui2_finisher_bar_frame.webp" alt=""><img class="fl" src="assets/ui2_finisher_bar_fill.webp" alt=""></div>
+    <div id="flist"></div>
+    <input id="finput" autocomplete="off" spellcheck="false" aria-label="Type the highlighted word">
+  </div></div>
+
+  <div class="ov" id="end" hidden><div class="card">
+    <h1 id="endT"></h1><p id="endP"></p>
+    <div style="display:flex;gap:18px;justify-content:center"><button class="wide" id="again">Play again</button><button class="wide alt" id="endMap">To the map</button></div>
+  </div></div>
+
+  <button id="fightBack" aria-label="Exit to menu" title="Exit to menu"><img src="assets/ui2_icon_back.webp" alt=""></button>
+  <button id="gearF" aria-label="Settings"><img src="assets/ui2_icon_gear.webp" alt=""></button>
+
+  <section class="scr" id="intro" hidden aria-label="Story">
+    <img class="still" alt=""><img class="still" alt="">
+    <button id="introSkip">Skip</button>
+    <div id="introText"><p id="introLine" aria-live="polite"></p><span id="introN"></span><button class="wide" id="introNext">Next</button></div>
+  </section>
+
+  <section class="scr" id="title" hidden aria-label="Title screen">
+    <div id="logo"><img src="assets/logo_lettered.webp" alt="Pip: Lost for Words"></div>
+    <div id="titleBtns"><button class="wide" id="playBtn">Play</button><button class="wide alt" id="titleSet">Settings</button></div>
+  </section>
+
+  <section class="scr" id="hub" hidden aria-label="Pip's rune tower">
+    <button class="back" id="hubBack" aria-label="Back to the title screen"><img src="assets/ui2_icon_back.webp" alt=""></button>
+    <button class="gear" aria-label="Settings"><img src="assets/ui2_icon_gear.webp" alt=""></button>
+    <div class="banner">Pip's rune tower</div>
+    <img id="hubPip" src="assets/pip_side.webp" alt="Pip the fox">
+    <div id="relics" aria-label="Relic shelf"></div>
+    <button class="wide" id="toMap">To the map</button>
+  </section>
+
+  <section class="scr" id="map" hidden aria-label="Forest map">
+    <svg id="trail" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg>
+    <div id="stops"></div>
+    <button class="back" id="mapBack" aria-label="Back to the rune tower"><img src="assets/ui2_icon_back.webp" alt=""></button>
+    <button class="gear" aria-label="Settings"><img src="assets/ui2_icon_gear.webp" alt=""></button>
+  </section>
+
+  <div class="ov" id="settings" hidden role="dialog" aria-label="Settings"><div class="card">
+    <button id="setClose" aria-label="Close settings"><img src="assets/ui2_icon_close.webp" alt=""></button>
+    <h1>Settings</h1>
+    <div class="setrow"><span>Sound and music</span><button class="tog" id="setSound" role="switch" aria-checked="true" aria-label="Sound and music"></button></div>
+    <div class="setrow"><span>Difficulty</span><div class="seg" id="setDiff" role="radiogroup" aria-label="Difficulty"><button data-k="easy">Easy</button><button data-k="normal">Normal</button><button data-k="hard">Hard</button></div></div>
+    <p id="diffNote">A new difficulty starts with your next fight.</p>
+    <button class="wide" id="setLeave" hidden>Leave fight</button>
+  </div></div>
+
+  <div id="loading">Gathering the forest's words… <span id="lp"></span></div>
+</div></div>
+<script src="music.js"></script>
+<script>
+
+{
+// ---------- numbers to tune ----------
+const CFG={
+  pipHearts:5, crawwHearts:7,
+  crawwHit:1,          // half hearts per normal peck at Pip
+  bigEvery:3, bigHit:2,// every 3rd Craww turn hits for a full heart
+  peckTiles:2,         // tiles pecked grey each Craww turn (last one round)
+  crawwRamp:1,         // Craww hits half a heart harder every second round
+  minVowels:5, maxVowels:6,
+  finWords:5, finStart:8, finAdd:1.8, finMax:12, // seconds
+  missHeal:2           // half hearts Craww gets back on a missed finisher
+};
+// the enemy you're fighting: the crow chick (tutorial minion) or Craww (boss)
+const FOES={
+  chick:{key:'chick',name:'Crow chick',the:'the chick',The:'The chick',poss:"the chick's",pr:'It',music:'battleA',minion:1,
+    hearts:2,hit:1,bigEvery:99,bigHit:1,peck:1,finWords:3,finStart:12,finAdd:4,finMax:14,missHeal:2},
+  craww:{key:'craww',name:'Craww',the:'Craww',The:'Craww',poss:"Craww's",pr:'He',music:'battleB',
+    hearts:CFG.crawwHearts,hit:CFG.crawwHit,bigEvery:CFG.bigEvery,bigHit:CFG.bigHit,peck:CFG.peckTiles,
+    ramp:CFG.crawwRamp,finWords:CFG.finWords,finStart:CFG.finStart,finAdd:CFG.finAdd,finMax:CFG.finMax,missHeal:CFG.missHeal},
+  // Candle Marsh: wax drip minions and the Wax Warden boss, who seal tiles with wax instead of pecking them grey
+  drip:{key:'drip',name:'Wax drip',the:'the drip',The:'The drip',poss:"the drip's",pr:'It',music:'battleA',minion:1,area:1,aria:'A wax drip',
+    hearts:5,hit:1,bigEvery:3,bigHit:2,peck:1,finWords:3,finStart:12,finAdd:4,finMax:14,missHeal:2},
+  warden:{key:'warden',name:'Wax Warden',the:'the Wax Warden',The:'The Wax Warden',poss:"the Wax Warden's",pr:'He',music:'battleB',area:1,aria:'The Wax Warden',
+    hearts:8,hit:CFG.crawwHit,bigEvery:CFG.bigEvery,bigHit:CFG.bigHit,peck:2,
+    ramp:CFG.crawwRamp,finWords:7,finStart:CFG.finStart,finAdd:CFG.finAdd,finMax:CFG.finMax,missHeal:CFG.missHeal},
+  // Echo Chapel: mask shard minions hush a letter for a round; the Hollow Choir hushes a whole row until a 5 letter word cracks a mask
+  shard:{key:'shard',name:'Mask shard',the:'the shard',The:'The shard',poss:"the shard's",pr:'It',music:'battleA',minion:1,area:2,pow:'hush',hang:1,aria:'A mask shard',
+    hearts:6,hit:2,bigEvery:3,bigHit:3,peck:1,finWords:3,finStart:12,finAdd:4,finMax:14,missHeal:2},
+  choir:{key:'choir',name:'Hollow Choir',the:'the Hollow Choir',The:'The Hollow Choir',poss:"the Hollow Choir's",pr:'It',music:'battleB',area:2,pow:'choir',hang:1,aria:'The Hollow Choir',
+    hearts:10,hit:3,bigEvery:CFG.bigEvery,bigHit:4,peck:0,rows:1,rowEvery:1,
+    ramp:CFG.crawwRamp,finWords:8,finStart:CFG.finStart,finAdd:CFG.finAdd,finMax:CFG.finMax,missHeal:CFG.missHeal}};
+// how each enemy's tile power reads and sounds ('grey' = pecked grey, 'wax' = sealed with wax); both last one round
+const POW={
+  grey:{tile:'pecked_grey',name:'pecked grey',intro:'pecks letters grey',does:L=>`pecks ${L} grey for a round`,hit:'pecks Pip',big:'dives hard',miss:'dives, but the shield blocks it',hitSfx:'peck',powSfx:'stone',mark:1},
+  wax:{tile:'wax_sealed',name:'sealed with wax',intro:'seals letters with wax',does:L=>`seals ${L} with wax for a round`,hit:'swings at Pip',big:'slams his bell down',miss:'swings, but the shield blocks it',hitSfx:'',powSfx:'seal',mark:'wax'},
+  hush:{tile:'pecked_grey',name:'hushed',intro:'hushes letters',does:L=>`hushes ${L} for a round`,hit:'swings at Pip',big:'swings hard',miss:'swings, but the shield blocks it',hitSfx:'',powSfx:'hushS',mark:'hush'},
+  choir:{tile:'pecked_grey',name:'hushed by the Choir',intro:'hushes a whole row of letters',does:L=>'hushes a whole row. Spell a 5 letter word to crack a mask and free it',hit:'wails at Pip',big:'lets out a piercing shriek',miss:'wails, but the shield blocks it',hitSfx:'',powSfx:'hush',mark:'choir'}};
+const powOf=f=>POW[f.pow||(f.area===1?'wax':'grey')];
+let FOE=FOES.craww;
+// difficulty (Settings): Craww's numbers and a heart bonus for the crow chicks at stops 2-3 (tutorial chick unchanged)
+const DIFF={
+  easy:  {label:'Easy',  craww:{hearts:5, peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25},warden:{hearts:6, peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:1,bigHit:2},choir:{hearts:8, rows:1,rowEvery:2,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:3},chick:-1},
+  normal:{label:'Normal',craww:{hearts:7, peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8}, warden:{hearts:8, peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:2,bigHit:3}, choir:{hearts:10,rows:1,rowEvery:1,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:4}, chick:0},
+  hard:  {label:'Hard',  craww:{hearts:10,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9},warden:{hearts:11,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:3,bigHit:4},choir:{hearts:13,rows:2,rowEvery:1,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:5},chick:1}};
+// (chick = heart bonus for every minion fight outside the tutorial: crow chicks and wax drips)
+let DIFF_K=(()=>{try{const v=localStorage.getItem('pipDiff');return DIFF[v]?v:'normal'}catch(e){return 'normal'}})();
+const TUT_BOARD='CAWERSTOBLIPDUGM';          // first tutorial board: CAW is easy to find
+const TUT_LONG=['acorn','robin','maple','otter','cloud','raven','grape','toast'];
+const TUT_FIN=['nest','seed','leaf','moss','fern'];
+let TUT=null;                                  // tutorial state while the crow chick fight runs
+const VAL={A:1,B:1.25,C:1.25,D:1,E:1,F:1.25,G:1,H:1.25,I:1,J:2.5,K:2,L:1,M:1.25,N:1,O:1,P:1.25,Q:3,R:1,S:1,T:1,U:1,V:1.5,W:1.5,X:2.5,Y:1.5,Z:3};
+const LENM=[0,0,0,1,1.15,1.35,1.6,1.9,2.2,2.5,2.8,3.1,3.4,3.7,4,4.3,4.6];
+const BAG={E:12,A:9,I:9,O:8,N:6,R:6,T:6,L:4,S:4,U:4,D:4,G:3,B:2,C:2,M:2,P:2,F:2,H:2,V:2,W:2,Y:2,K:1,J:1,X:1,Q:1,Z:1};
+const VOW="AEIOU";
+const FINW="leaf root fern moss bark nest quill ember river maple acorn thorn shadow hollow bramble lantern feather whisper silent story meadow willow pebble cobweb candle orchard riddle sparrow thistle rune spell scroll forest burrow".split(" ");
+
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=n=>Math.floor(Math.random()*n);
+const bagArr=Object.entries(BAG).flatMap(([c,n])=>Array(n).fill(c));
+const vowArr=bagArr.filter(c=>VOW.includes(c)), conArr=bagArr.filter(c=>!VOW.includes(c));
+
+let DICT=new Set(), SHORT=[], BYLEN=[], LONG={key:'',n:0};
+let S=null, uid=1, busy=false, skipU=false, fin=null;
+
+// ---------- puppets ----------
+const CHAR={
+  pip:{x:200,y:805,h:390,poses:[{k:'idle',src:'pip_side',w:616,h:750,ax:.43},{k:'attack',src:'pip_attack',w:635,h:632,ax:.5}]},
+  craww:{x:1335,y:805,h:427,poses:[{k:'idle',src:'craww_side',w:885,h:737,ax:.5}]}};
+const FOE_CHAR={craww:CHAR.craww,
+  chick:{x:1290,y:805,h:190,poses:[{k:'idle',src:'chick_side',w:228,h:304,ax:.5},{k:'attack',src:'chick_attack',w:310,h:279,ax:.55}]},
+  drip:{x:1290,y:808,h:158,poses:[{k:'idle',src:'drip_side',w:260,h:253,ax:.5},{k:'attack',src:'drip_attack',w:295,h:304,ax:.6}]},
+  warden:{x:1330,y:810,h:480,poses:[{k:'idle',src:'warden_side',w:486,h:710,ax:.58}]},
+  shard:{x:1290,y:660,h:300,rope:.555,eye:[.391,.644],poses:[{k:'idle',src:'shard_side',w:366,h:752,ax:.5}]},
+  choir:{x:1330,y:560,h:560,poses:[{k:'idle',src:'choir_side',w:602,h:751,ax:.5}]}};
+const FIGHT_BG=['orchard','marsh','chapel']; // fight backdrop per area
+function buildRig(id){
+  const el=$(id),C=CHAR[id],s=C.h/C.poses[0].h,W=Math.max(...C.poses.map(p=>p.w))*s;
+  Object.assign(el.style,{left:(C.x-W/2)+'px',top:(C.y-C.h)+'px',width:W+'px',height:C.h+'px'});
+  if(C.poses.length===1)el.classList.add('single');
+  el.innerHTML='<div class="shadow"></div><div class="puppet"><div class="bob">'+C.poses.map(p=>{const w=p.w*s,h=p.h*s;
+    return `<img class="pose pose-${p.k}" src="assets/${p.src}.webp" alt="" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;left:${(W/2-p.ax*w).toFixed(0)}px">`}).join('')+'</div></div>';
+}
+buildRig('pip');buildRig('craww');
+function setFoe(k,hearts){const D=DIFF[DIFF_K];FOE={...FOES[k],...(typeof D[k]==='object'?D[k]:{})};if(hearts)FOE.hearts=hearts+(FOES[k].minion&&!TUT?D.chick:0);if(FOES[k].minion&&FOES[k].area&&!TUT&&D.chick){FOE.hit=Math.max(1,FOE.hit+D.chick);FOE.bigHit=Math.max(1,FOE.bigHit+D.chick)} // each area a step harder (Sid): drips and shards also hit softer on Easy, harder on Hard
+  CHAR.craww=FOE_CHAR[k];$('craww').className='rig';buildRig('craww');{const el=$('craww'),C=CHAR.craww;el.classList.toggle('hang',!!FOE.hang);el.classList.toggle('f-shard',!!C.rope);
+    if(C.rope){const w=C.poses[0].w*C.h/C.poses[0].h,top=C.y-C.h;el.style.setProperty('--rx',(C.rope*w).toFixed(0)+'px');el.style.setProperty('--rh',(top+10)+'px');el.style.setProperty('--py',(-top)+'px');
+      el.querySelector('.bob').insertAdjacentHTML('beforeend',`<div class="eyeflash" style="left:${(C.eye[0]*w).toFixed(0)}px;top:${(C.eye[1]*C.h).toFixed(0)}px"></div>`)}}$('craww').setAttribute('aria-label',FOE.aria||(k==='chick'?'The crow chick':'Craww the Gag Crow'));
+  $('stage').style.backgroundImage=`url(assets/${FIGHT_BG[FOE.area||0]}.webp)`;
+  const n=$('foeName');n.textContent=FOE.name;n.style.fontSize=FOE.name.length>10?'22px':FOE.name.length>6?'25px':'';FIGHT_MUSIC=FOE.music;if(window.PipMusic&&PipMusic.playing)musicOn()}
+const pup=id=>$(id).querySelector('.puppet');
+const faceT={};
+function face(id,f,ms){clearTimeout(faceT[id]);$(id).dataset.face=f;if(ms)faceT[id]=setTimeout(()=>{$(id).dataset.face=$(id).dataset.base},ms)}
+function base(id,f){$(id).dataset.base=f;face(id,f)}
+function act(id,c,ms){const p=pup(id);p.classList.remove(c);void p.offsetWidth;p.classList.add(c);setTimeout(()=>p.classList.remove(c),ms||650)}
+function pose(id,c){const p=pup(id);p.classList.remove('stun','down','win','slump');if(c)p.classList.add(c)}
+function resetPuppets(){pose('pip');pose('craww');base('pip','idle');base('craww','idle')}
+
+// ---------- sound effects (Sid's ElevenLabs sounds in sfx/) ----------
+const SFX=(()=>{
+  let ac=null,master=null,muted=false;const buf={};
+  try{muted=localStorage.getItem('pipMute')==='1'}catch(e){}
+  // key -> [file, volume]
+  const MAP={select:['tile_tap',.45],deselect:['tile_tap',.3],click:['tile_tap',.35],shuffle:['tile_tap',.4],
+    hitBoss:['pip_hit',.8],peck:['craww_peck',.75],seal:['wax_warden_seal',.8],hush:['hollow_choir_hush',.85],hushS:['hollow_choir_hush',.45],hurtPip:['pip_hurt',.75],
+    special:['special_tile',.6],gold:['special_tile',.75],heal:['special_tile',.5],shield:['special_tile',.5],poison:['special_tile',.45],
+    word:['tile_tap',.6],bad:['invalid_word',.45],tick:['finisher_tick',.45],fail:['pip_hurt',.7],win:['win',.95],lose:['lose',.9]};
+  const FILES=[...new Set(Object.values(MAP).map(v=>v[0]))];
+  function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A();master=ac.createGain();master.gain.value=1;master.connect(ac.destination);load()}
+    if(ac.state==='suspended')ac.resume();return ac}
+  function load(){FILES.forEach(f=>fetch(`sfx/${f}.mp3`).then(r=>r.arrayBuffer()).then(d=>ac.decodeAudioData(d)).then(b=>buf[f]=b).catch(()=>{}))}
+  const unlock=()=>ctx();addEventListener('pointerdown',unlock,{once:true});addEventListener('keydown',unlock,{once:true});
+  function play(k){const m=MAP[k];if(!m||muted)return;const c=ctx();if(!c||!buf[m[0]])return;
+    const s=c.createBufferSource(),g=c.createGain();s.buffer=buf[m[0]];g.gain.value=m[1];
+    if(k==='select'||k==='deselect'){s.playbackRate.value=k==='select'?1+Math.random()*.06:.9}
+    s.connect(g);g.connect(master);s.start()}
+  return{play:k=>{try{play(k)}catch(e){}},get muted(){return muted},set muted(v){muted=v;try{localStorage.setItem('pipMute',v?'1':'0')}catch(e){}}};
+})();
+const sfx=k=>SFX.play(k);
+// background music: Battle B for boss fights, Battle A for minion fights (music.js)
+let SCREEN=null; // which home screen is showing: 'title', 'hub', 'map' or null in a fight
+let FIGHT_MUSIC='battleB'; // Battle B for Craww (boss), Battle A for the crow chick (minion)
+function musicOn(){try{if(!window.PipMusic||SFX.muted)return;if(SCREEN)PipMusic.play('flute');else if(!(S&&S.phase==='end'))PipMusic.play(FIGHT_MUSIC)}catch(e){}}
+function musicOff(f){try{window.PipMusic&&PipMusic.stop(f)}catch(e){}}
+addEventListener('pointerdown',musicOn,{once:true});addEventListener('keydown',musicOn,{once:true});
+function drawSet(){const t=$('setSound');if(t)t.setAttribute('aria-checked',String(!SFX.muted));document.querySelectorAll('#setDiff button').forEach(b=>{b.setAttribute('role','radio');b.setAttribute('aria-checked',String(b.dataset.k===DIFF_K))})}
+function drawMute(){const b=$('mute');b.classList.toggle('off',SFX.muted);b.setAttribute('aria-pressed',String(!SFX.muted));b.setAttribute('aria-label',SFX.muted?'Sound and music are off. Turn them on':'Sound and music are on. Turn them off')}
+$('mute').onclick=()=>{SFX.muted=!SFX.muted;drawMute();drawSet();if(SFX.muted)musicOff(.3);else{sfx('click');musicOn()}};drawMute();
+
+// ---------- scale stage ----------
+function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);$('stage').style.transform=`scale(${s})`}
+addEventListener('resize',fit);fit();
+
+// ---------- tiles ----------
+const faceOf=t=>t.ch==='Q'?'Qu':t.ch;
+const str=t=>t.ch==='Q'?'qu':t.ch.toLowerCase();
+function newTile(ch){return{id:uid++,ch:ch||bagArr[rnd(bagArr.length)],hushed:0,sp:null,fresh:1}}
+function usable(t){return !t.hushed}
+function vowelCount(){return S.tiles.filter(t=>VOW.includes(t.ch)).length}
+function fixVowels(){
+  let g=0;
+  while(vowelCount()<CFG.minVowels&&g++<50){const c=S.tiles.filter(t=>!VOW.includes(t.ch)&&!t.sp&&!t.keep);if(!c.length)break;const t=c[rnd(c.length)];t.ch=vowArr[rnd(vowArr.length)];t.fresh=1}
+  while(vowelCount()>CFG.maxVowels&&g++<100){const c=S.tiles.filter(t=>VOW.includes(t.ch)&&!t.sp&&!t.keep);if(!c.length)break;const t=c[rnd(c.length)];t.ch=conArr[rnd(conArr.length)];t.fresh=1}
+  // at most one of each rare letter on the board
+  const seen={};for(const t of S.tiles){if("QXZJK".includes(t.ch)&&!t.keep){if(seen[t.ch]){t.ch=conArr[rnd(conArr.length)];t.fresh=1}seen[t.ch]=1}}
+}
+// longest word the usable tiles can make (spell from any tiles), cached per letter set
+function longestLen(){
+  const have={};for(const t of S.tiles)if(usable(t)){for(const c of str(t))have[c]=(have[c]||0)+1}
+  const key=Object.keys(have).sort().map(c=>c+have[c]).join('');if(key===LONG.key)return LONG.n;
+  let n=0;outer:for(const w of BYLEN){const need={};for(const c of w){need[c]=(need[c]||0)+1;if(need[c]>(have[c]||0))continue outer}n=w.length;LONG.w=w;break}
+  LONG={key,n,w:n?LONG.w:''};return n;
+}
+function countWords(limit){
+  const have={};
+  for(const t of S.tiles)if(usable(t)){for(const c of str(t))have[c]=(have[c]||0)+1}
+  let n=0;
+  outer:for(const w of SHORT){const need={};for(const c of w){need[c]=(need[c]||0)+1;if(need[c]>(have[c]||0))continue outer}if(++n>=limit)return n}
+  return n;
+}
+function ensureWords(){
+  let g=0;
+  while(countWords(5)<5&&g++<40){
+    const c=S.tiles.filter(t=>usable(t)&&!t.sp&&!t.keep);
+    for(let i=0;i<4&&c.length;i++){const t=c.splice(rnd(c.length),1)[0];t.ch=bagArr[rnd(bagArr.length)];t.fresh=1}
+    fixVowels();
+  }
+}
+
+// ---------- state ----------
+function freshState(){
+  S={tiles:TUT?[...TUT_BOARD].map(c=>newTile(c)):Array.from({length:16},()=>newTile()),sel:[],pip:pipMax()*2,crw:FOE.hearts*2,
+     shield:0,poison:0,poisonAmt:1,turn:0,phase:'player',log:TUT?'A crow chick blocks the path!':`Spell a word to strike ${FOE.the}. ${FOE.pr} ${powOf(FOE).intro} on ${FOE.pr==='He'?'his':'its'} turn.`};
+  S.used={};S.pick=null;
+  if(!TUT){fixVowels();ensureWords()}
+}
+
+// ---------- rendering ----------
+function heartsHTML(h,max,who){let o='';for(let i=0;i<max/2;i++){const k=h>=2*i+2?'full':h===2*i+1?'half':'empty';
+  o+=`<img src="assets/ui_heart_${who}_${k}.webp" alt="">`}return o}
+const TB={normal:307,selected:384,pecked_grey:308,wax_sealed:362,heal:384,shield:389,poison:395,power:411};
+const hushImg=t=>t.hushed==='wax'?'wax_sealed':'pecked_grey', hushName=t=>({wax:'sealed with wax',hush:'hushed',choir:'hushed by the Choir'})[t.hushed]||'pecked grey';
+
+function render(){
+  $('pipH').innerHTML=heartsHTML(S.pip,Math.max(pipMax()*2,S.pip+S.pip%2),'pip');$('pipH').setAttribute('aria-label',`Pip has ${fmtH(S.pip)} hearts`);
+  $('crwH').innerHTML=heartsHTML(Math.max(0,S.crw),FOE.hearts*2,'boss');$('crwH').setAttribute('aria-label',`${FOE.The} has ${fmtH(Math.max(0,S.crw))} hearts`);
+  $('pipS').innerHTML=S.shield?`<span class="chip sh">Shield ×${S.shield}</span>`:'';
+  $('crwS').innerHTML=(S.poison?`<span class="chip po">Poisoned, ${S.poison} turns</span>`:'')+(TUT?'':`<span class="chip">${DIFF[DIFF_K].label}</span>`);
+  showLog(S.log);
+  if(BYLEN.length&&S.phase==='player'){const n=longestLen();$('hint').textContent=n?(revealK===LONG.key?`Longest word here: ${LONG.w.toUpperCase()}`:`Longest word here: ${n} letters`):'No words here. Try a shuffle'}else $('hint').textContent='';
+  $('board').innerHTML=S.tiles.map((t,i)=>{
+    const used=S.sel.includes(i),img=t.hushed?hushImg(t):used?'selected':t.sp?t.sp.k:'normal';
+    const cls=[TUT&&TUT.step==='special'&&t.sp?'tut-glow':'','tile',t.hushed?'hushed':'',used?'used':'',t.sp?'sp-'+t.sp.k:'',t.sp&&t.sp.strong?'strong':'',t.fresh?'new':'',t.guard?'guard':''].join(' ');
+    return `<button class="${cls}" data-i="${i}" role="gridcell" aria-label="${faceOf(t)}${t.hushed?' '+hushName(t):''}${t.sp?' '+t.sp.k+' tile':''}${used?' in your word':''}" ${t.hushed?'aria-disabled="true"':''}><img class="tb" src="assets/tiles_${img}.webp" alt="" style="width:${Math.round(100*TB[img]/307)}px"><span class="ch">${faceOf(t)}</span><span class="v">${VAL[t.ch]}</span></button>`}).join('');
+  S.tiles.forEach(t=>t.fresh=0);$('board').classList.toggle('picking',!!S.pick);drawRelBar();
+  const w=curWord(),ok=w.length>=3&&DICT.has(w);
+  const word=$('word');word.className=w?(ok?'ok':'bad'):'';
+  word.innerHTML=w?`${w.toUpperCase()}<small>${ok?'about '+fmtH(damageFor(S.sel)*(relicOn('feather')?2:1))+' ♥':w.length<3?'3+ letters':'not a word'}</small>`:'<small style="margin:0">Pick letters…</small>';
+  $('atk').disabled=!w||busy||S.phase!=='player';$('atk').classList.toggle('nope',!!w&&!ok);
+  $('shuf').disabled=busy||S.phase!=='player';
+  if(TUT){
+    if(TUT.step==='pick'&&ok)setTip('attack');else if(TUT.step==='attack'&&!ok)setTip('pick');
+    $('atk').classList.toggle('tut-glow',TUT.step==='attack');$('boardwrap').classList.toggle('tut-glow',TUT.step==='pick'&&!w);
+    $('skipTut').disabled=busy&&!TUT.hold}
+}
+// hidden: tap the longest-word hint three times quickly to see the word itself for 10 seconds (or until the board changes)
+let hintTaps=0,hintT=0,revealK=null,revealT=0;
+$('hint').addEventListener('click',()=>{clearTimeout(hintT);hintT=setTimeout(()=>hintTaps=0,800);if(++hintTaps>=3){hintTaps=0;if(LONG.n){revealK=LONG.key;render();clearTimeout(revealT);revealT=setTimeout(()=>{revealK=null;if(S)render()},10000)}}});
+// battle messages show for a moment, then fade out
+let logShown=null,logT=0;
+function showLog(t){const el=$('log'),k=t+'|'+S.turn+'|'+S.phase;if(k===logShown)return;logShown=k;clearTimeout(logT);
+  el.textContent=t||'';el.classList.remove('gone');if(t)logT=setTimeout(()=>el.classList.add('gone'),2400);else el.classList.add('gone')}
+function fmtH(h){const f=Math.floor(h/2);return (f?f:'')+(h%2?'½':'')||'0'}
+const curWord=()=>S.sel.map(i=>str(S.tiles[i])).join('');
+function damageFor(sel){
+  const w=sel.map(i=>str(S.tiles[i])).join('');
+  const sum=sel.reduce((a,i)=>a+VAL[S.tiles[i].ch],0);
+  return Math.max(1,Math.round(sum*(LENM[Math.min(w.length,16)]||4.6)/2));
+}
+function floatAt(el,text,cls){
+  const r=el.getBoundingClientRect(),st=$('stage').getBoundingClientRect(),s=st.width/1600;
+  const f=document.createElement('div');f.className='float '+(cls||'');f.textContent=text;
+  f.style.left=((r.left-st.left)/s+r.width/s/2-40)+'px';f.style.top=((r.top-st.top)/s+40)+'px';
+  $('stage').appendChild(f);setTimeout(()=>f.remove(),1200);
+}
+function anim(el,c){el.classList.remove(c);void el.offsetWidth;el.classList.add(c);setTimeout(()=>el.classList.remove(c),600)}
+
+// ---------- input ----------
+$('board').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b||busy||S.phase!=='player')return;toggle(+b.dataset.i)});
+$('word').addEventListener('click',()=>{if(!busy&&S.sel.length){S.sel.pop();sfx('deselect');render()}});
+function toggle(i){const t=S.tiles[i];if(S.pick){pickTile(i);return}if(t.hushed){S.log=t.hushed==='choir'?'The Hollow Choir hushed that row. Spell a 5 letter word to crack a mask and free it.':'That tile is '+hushName(t)+'. It comes back after '+FOE.poss+' next turn.';render();return}
+  const k=S.sel.indexOf(i);if(k>=0){S.sel.splice(k,1);sfx('deselect')}else{S.sel.push(i);sfx('select')}render()}
+addEventListener('keydown',e=>{
+  if(!$('settings').hidden){if(e.key==='Escape')closeSet();return}
+  if(SCREEN)return;
+  if(TUT&&TUT.hold&&!S.sel.length&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tipOk();return}
+  if(S?.phase==='finisher'||!S||busy||S.phase!=='player')return;
+  if(e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+  const k=e.key.toUpperCase();
+  if(e.key==='Enter'){e.preventDefault();attack();return}
+  if(e.key==='Backspace'){e.preventDefault();if(S.sel.length)sfx('deselect');S.sel.pop();skipU=false;render();return}
+  if(e.key==='Escape'){S.sel=[];render();return}
+  if(/^[A-Z]$/.test(k)){
+    if(k==='U'&&skipU){skipU=false;return}
+    const i=S.tiles.findIndex((t,j)=>t.ch===k&&usable(t)&&!S.sel.includes(j));
+    skipU=k==='Q'&&i>=0;
+    if(i>=0){S.sel.push(i);sfx('select');render()}
+  }
+});
+$('atk').onclick=attack;$('shuf').onclick=shuffle;
+$('again').onclick=()=>{sfx('click');if(CUR_STOP!=null){startStop(CUR_STOP);return}if(TUT){startCraww();return}$('end').hidden=true;freshState();resetPuppets();render();snap();musicOn()};
+$('endMap').onclick=()=>{sfx('click');goMap()};
+
+// ---------- turns ----------
+async function attack(){
+  const w=curWord();if(busy||S.phase!=='player')return;if(w.length<3||!DICT.has(w)){if(w)sfx('bad');return}
+  busy=true;S.pick=null;const sel=S.sel.slice();let dmg=damageFor(sel);if(relicOn('feather')){dmg*=2;useRelic('feather');S.fx2=1}
+  const sps=sel.map(i=>S.tiles[i].sp).filter(Boolean);
+  if(TUT){hideTip();if(sps.length)TUT.usedSp=1;
+    // the chick can't fall before you've tried a special tile; after that any word stuns it
+    if(w.length>=5){TUT.longDone=1;S.tiles.forEach(t=>t.keep=0)}}
+  face('pip','attack',700);act('pip','atk');sfx('swoosh');await sleep(260);
+  S.crw-=dmg;sfx('hitBoss');face('craww','hurt',650);act('craww','hit');floatAt($('craww'),dmg?'−'+fmtH(dmg)+' ♥':'Dodged!');
+  let note=[];if(S.fx2){note.push('The Craww feather doubles it');S.fx2=0}
+  for(const sp of sps){
+    if(sp.k==='heal'){setTimeout(()=>sfx('heal'),250);face('pip','happy',900);const h=sp.strong?4:2;S.pip=Math.min(S.pip+h,pipMax()*2+2);floatAt($('pip'),'+'+fmtH(h)+' ♥','g');note.push('Pip heals')}
+    if(sp.k==='shield'){setTimeout(()=>sfx('shield'),250);S.shield+=sp.strong?2:1;floatAt($('pip'),'Shield','t');note.push('Pip raises a shield')}
+    if(sp.k==='poison'){setTimeout(()=>sfx('poison'),250);S.poison=3;S.poisonAmt=sp.strong?2:1;note.push(FOE.The+' is poisoned')}
+  }
+  S.log=dmg?`${w.toUpperCase()} hits for ${fmtH(dmg)} ${dmg>2?'hearts':'heart'}.`:`${w.toUpperCase()} misses. The chick hops out of the way.`;S.log+=`${note.length?' '+note.join(', ')+'.':''}`;S.last=`${w.toUpperCase()} hit for ${fmtH(dmg)}.`;
+  // replace used tiles
+  const fresh=sel.map(i=>{S.tiles[i]=newTile();return i});
+  if(w.length>=5){const i=fresh[rnd(fresh.length)];S.tiles[i].sp={k:TUT?'heal':['heal','shield','poison'][rnd(3)],strong:w.length>=7};if(TUT)S.tiles[i].ch='EAOI'[rnd(4)];S.log+=w.length>=7?' A gold special tile appears!':' A special tile appears!';setTimeout(()=>sfx(w.length>=7?'gold':'special'),450)}
+  if(w.length>=5){const rs=S.tiles.map((t,i)=>t.hushed==='choir'?i>>2:-1).filter(r=>r>=0);if(rs.length){const r=rs[0];S.tiles.forEach((t,i)=>{if(i>>2===r&&t.hushed==='choir'){t.hushed=0;t.fresh=1}});S.log+=' A mask cracks and the row is free!';S.last+=' A mask cracks and the row is free!';floatAt($('craww'),'Crack!','t')}}
+  S.sel=[];fixVowels();ensureWords();if(TUT&&!TUT.longDone)plantLong(fresh);render();
+  await sleep(700);
+  if(S.crw<=0){busy=false;return startFinisher()}
+  await crawwTurn();
+}
+async function shuffle(){
+  if(busy||S.phase!=='player')return;busy=true;[0,70,140].forEach(t=>setTimeout(()=>sfx('shuffle'),t));
+  for(const t of S.tiles)if(usable(t)&&!t.sp&&!t.keep){t.ch=bagArr[rnd(bagArr.length)];t.fresh=1}
+  S.sel=[];fixVowels();ensureWords();S.log='Pip shuffles the letters. That costs the turn.';S.last='Pip shuffled.';render();
+  await sleep(700);await crawwTurn();
+}
+async function crawwTurn(){
+  S.phase='craww';render();S.turn++;
+  if(S.poison){const p=S.poisonAmt;S.crw-=p;S.poison--;floatAt($('craww'),'−'+fmtH(p)+' ♥ poison','g');sfx('poison');face('craww','hurt',650);act('craww','hit');render();await sleep(800);
+    if(S.crw<=0){S.phase='player';busy=false;return startFinisher()}}
+  // last round's grey tiles recover
+  S.tiles.forEach(t=>{if(t.hushed&&t.hushed!=='choir'){t.hushed=0;t.fresh=1}}); // a Choir row stays hushed until a mask cracks
+  const big=S.turn%FOE.bigEvery===0;let hit=(big?FOE.bigHit:FOE.hit)+Math.floor((S.turn-1)/2)*(FOE.ramp||0);
+  const P=powOf(FOE);
+  face('craww','attack',700);act('craww','atk');sfx('swoosh');await sleep(270);if(P.hitSfx)sfx(P.hitSfx);
+  if(S.shield){S.shield--;sfx('block');floatAt($('pip'),'Blocked','t');face('pip','happy',700);S.log=(S.last||'')+` ${FOE.The} ${P.miss}.`}
+  else{if(TUT)hit=Math.max(0,Math.min(hit,S.pip-1));if(relicOn('silk')&&hit>1){hit=Math.ceil(hit/2);useRelic('silk');floatAt($('pip'),'Silk halves it','t')}S.pip-=hit;sfx('hurtPip');face('pip','hurt',700);act('pip','hit');floatAt($('pip'),'−'+fmtH(hit)+' ♥');S.log=(S.last||'')+(big?` ${FOE.The} ${P.big} for ${fmtH(hit)} ${hit>2?'hearts':'heart'}!`:` ${FOE.The} ${P.hit} for ${fmtH(hit)} ${hit>2?'hearts':'heart'}.`)}
+  render();await sleep(650);
+  if(S.pip<=0){busy=false;return endGame(false)}
+  // peck tiles grey
+  const c=S.tiles.map((t,i)=>i).filter(i=>!S.tiles[i].sp&&!S.tiles[i].hushed&&!S.tiles[i].keep&&!S.tiles[i].guard);
+  let picked=[];
+  if(FOE.rows){const hr=new Set(S.tiles.map((t,i)=>t.hushed==='choir'?i>>2:-1).filter(r=>r>=0));
+    if(hr.size<FOE.rows&&S.turn%(FOE.rowEvery||1)===0){const free=[0,1,2,3].filter(r=>!hr.has(r)),r=free[rnd(free.length)];picked=c.filter(i=>i>>2===r)}}
+  else for(let k=0;k<FOE.peck&&c.length;k++)picked.push(c.splice(rnd(c.length),1)[0]);
+  picked.forEach(i=>S.tiles[i].hushed=P.mark);setTimeout(()=>sfx(P.powSfx),120);
+  if(picked.length)S.log+=` ${FOE.pr} ${P.does(picked.map(i=>faceOf(S.tiles[i])).join(' and '))}.`;S.last='';
+  ensureWords();S.phase='player';busy=false;render();picked.forEach(i=>$('board').children[i]?.classList.add('peck'));snap();
+  if(TUT)tutAfterFoe();
+}
+
+// ---------- finisher ----------
+function startFinisher(){if(SCREEN)return;
+  S.phase='finisher';render();sfx('stun');base('craww','stunned');pose('craww','stun');
+  const pool=(TUT?TUT_FIN:FINW).slice(),words=[];while(words.length<FOE.finWords)words.push(pool.splice(rnd(pool.length),1)[0]);
+  fin={words,i:0,left:FOE.finStart,last:performance.now()};
+  $('finT').textContent=FOE.The+' is stunned!';$('finP').textContent=TUT?'Tip 6 of 6: type each word, then press Enter, before the bar runs out. Each word adds time.':'Type every word before the bar runs out. Each word you finish adds time.';
+  $('fin').hidden=false;drawFin();const inp=$('finput');inp.value='';setTimeout(()=>inp.focus(),50);
+  requestAnimationFrame(tickFin);
+}
+function setBar(f){$('fbar').querySelector('.fl').style.clipPath=`inset(0 ${(100-f*100).toFixed(1)}% 0 0)`}
+function drawFin(){
+  $('flist').innerHTML=fin.words.map((w,i)=>`<span class="${i<fin.i?'done':i===fin.i?'cur':''}">${w}</span>`).join('');
+  setBar(Math.max(0,fin.left/FOE.finMax));
+}
+function tickFin(now){
+  if(!fin)return;fin.left-=(now-fin.last)/1000;fin.last=now;
+  if(fin.left<=0){fin.left=0;drawFin();return missFin()}
+  if(fin.left<3){const s=Math.ceil(fin.left*2);if(s!==fin.lt){fin.lt=s;sfx('tick')}}
+  setBar(fin.left/FOE.finMax);
+  requestAnimationFrame(tickFin);
+}
+$('finput').addEventListener('keydown',e=>{
+  if(!fin)return;if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();
+  const v=e.target.value.trim().toLowerCase();
+  if(v===fin.words[fin.i]){fin.i++;sfx('hitBoss');face('pip','attack',350);act('craww','hit',600);fin.left=Math.min(FOE.finMax,fin.left+FOE.finAdd);e.target.value='';
+    if(fin.i>=fin.words.length){fin=null;$('fin').hidden=true;return endGame(true)}drawFin()}
+  else{anim(e.target,'wrong');sfx('bad')}
+});
+$('finput').addEventListener('input',e=>{if(!fin)return;const v=e.target.value.trim().toLowerCase();
+  if(v===fin.words[fin.i]){e.target.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))}});
+async function missFin(){
+  fin=null;$('fin').hidden=true;sfx('fail');base('craww','idle');pose('craww');
+  S.crw=FOE.missHeal;S.phase='player';busy=true;
+  face('craww','attack',800);S.log=`Too slow! ${FOE.The} shakes it off and gets a heart back. Pip loses the turn.`;S.last='Too slow!';if(TUT)TUT.missed=1;floatAt($('craww'),'+'+fmtH(FOE.missHeal)+' ♥','g');render();
+  await sleep(1100);await crawwTurn();
+}
+function endGame(won){if(SCREEN)return;
+  S.phase='end';render();musicOff(1.5);setTimeout(()=>sfx(won?'win':'lose'),200);if(won){base('craww','stunned');pose('craww','down');base('pip','happy');pose('pip','win')}else{base('pip','hurt');pose('pip','slump');base('craww','attack');face('craww','attack')}
+  if(won&&CUR_STOP!=null)clearStop(CUR_STOP);
+  const next=STOPS[PROG.cleared];
+  $('again').textContent=won?'Fight again':'Try again';$('again').hidden=!!(won&&TUT);
+  $('endMap').hidden=CUR_STOP==null;$('endMap').classList.toggle('alt',!won);
+  if(TUT){$('endT').textContent='The crow chick is beaten!';$('endP').textContent='Nice work. Your next stop is waiting on the map.';$('end').hidden=false;setTimeout(()=>$('endMap').focus(),50);return}
+  $('endT').textContent=won?FOE.name+' is beaten!':'Pip is out of hearts';
+  const END={craww:['The stitches on his beak snap and a black feather drifts down. In the full game that feather becomes a relic.','Craww wins this round. Try longer words and save shields for his big dive every third turn.'],
+    warden:['His wax helm cracks and the seal drops from his bell. In the full game that seal becomes a relic.','The Wax Warden wins this round. Spell around his sealed tiles and save shields for his big slam every third turn.'],
+    choir:['The masks fall silent and one drops at your feet. In the full game that mask becomes a relic.','The Hollow Choir wins this round. Spell 5 letter words to crack masks and free the hushed rows.']}[FOE.key];
+  $('endP').textContent=won?(END?END[0]:'One more stop cleared on the way through '+AREAS[STOPS[CUR_STOP]?.a??0].name+'.'):(END?END[1]:FOE.The+' wins this round. Try longer words for bigger hits.');
+  $('end').hidden=false;setTimeout(()=>(won&&CUR_STOP!=null?$('endMap'):$('again')).focus(),50);
+}
+
+// ---------- tutorial: crow chick fight with tips you read ----------
+const TIP_N={pick:1,attack:2,enemy:3,long:4,special:5};
+function tipText(k){return{
+  pick:'Click letters, or type them, to spell a word. Try CAW.',
+  attack:"That's a word! Press Attack, or Enter, to strike.",
+  enemy:'The chick hit back and pecked a tile grey. Grey tiles return after its next turn.',
+  long:`Longer words hit harder, and 5 letters earn a special tile. Try ${(TUT.longWord||"").toUpperCase()}.`,
+  special:'Special tile! This one heals Pip. Use it in your next word.',
+  again:'Too slow, so the chick got a heart back. Strike it again.'}[k]}
+function setTip(k){
+  if(!TUT)return;if(k==='long'&&!TUT.longWord)plantLong([]);
+  TUT.step=k;TUT.hold=k==='enemy';$('tipT').textContent=tipText(k);
+  $('tipN').textContent=TIP_N[k]?`Tip ${TIP_N[k]} of 6`:'Tip';$('tipOk').hidden=!TUT.hold;
+  const t=$('tip');t.hidden=false;t.style.animation='none';void t.offsetWidth;t.style.animation='';
+  
+  if(k==='special'||k==='long'||k==='again')render();
+}
+function hideTip(){$('tip').hidden=true;if(TUT){TUT.step='wait';TUT.hold=false;$('atk').classList.remove('tut-glow');$('boardwrap').classList.remove('tut-glow')}}
+function tipOk(){if(!TUT||!TUT.hold)return;sfx('click');TUT.hold=false;setTip(hasSp()?'special':'long');render()}
+$('tipOk').onclick=tipOk;
+const hasSp=()=>S.tiles.some(t=>t.sp);
+function canSpell(w){const have={};for(const t of S.tiles)if(usable(t)&&!t.sp)have[t.ch]=(have[t.ch]||0)+1;
+  for(const c of w.toUpperCase()){if(!have[c])return false;have[c]--}return true}
+// make sure a 5 letter word is on the board for tip 4, and keep its letters safe from pecks
+function plantLong(fresh){
+  if(TUT.longWord&&canSpell(TUT.longWord)){markKeep(TUT.longWord);return}
+  S.tiles.forEach(t=>t.keep=0);
+  const miss=w=>{const have={};for(const t of S.tiles)if(usable(t)&&!t.sp)have[t.ch]=(have[t.ch]||0)+1;
+    return [...w.toUpperCase()].filter(c=>{if(have[c]){have[c]--;return false}return true})};
+  const w=TUT_LONG.slice().sort((a,b)=>miss(a).length-miss(b).length)[0];TUT.longWord=w;
+  const need=miss(w),used=new Set([...w.toUpperCase()]);
+  // put missing letters on fresh tiles first, then on tiles whose letter the word doesn't use
+  const spots=fresh.filter(i=>usable(S.tiles[i])&&!S.tiles[i].sp).concat(S.tiles.map((t,i)=>i).filter(i=>!fresh.includes(i)&&usable(S.tiles[i])&&!S.tiles[i].sp&&!used.has(S.tiles[i].ch)));
+  for(const c of need){const i=spots.shift();if(i==null)break;S.tiles[i].ch=c;S.tiles[i].fresh=1}
+  markKeep(w);
+}
+function markKeep(w){S.tiles.forEach(t=>t.keep=0);const left=[...w.toUpperCase()];
+  for(const t of S.tiles){const k=left.indexOf(t.ch);if(k>=0&&usable(t)&&!t.sp){t.keep=1;left.splice(k,1)}}}
+function tutAfterFoe(){
+  if(TUT.missed){TUT.missed=0;return setTip('again')}
+  if(!TUT.seenEnemy){TUT.seenEnemy=1;return setTip('enemy')}
+  if(hasSp())return setTip('special');if(TUT.usedSp)return hideTip();setTip('long');
+}
+function startTutorial(hearts){
+  fin=null;busy=false;$('fin').hidden=true;$('end').hidden=true;
+  TUT={step:'pick'};$('stage').classList.add('tut');setFoe('chick',hearts);freshState();resetPuppets();
+  $('help').hidden=true;$('skipTut').hidden=false;render();setTip('pick');
+}
+function startCraww(){startFight('craww')}
+function startFight(k,hearts){
+  TUT=null;fin=null;busy=false;$('stage').classList.remove('tut');$('tip').hidden=true;$('skipTut').hidden=true;$('help').hidden=false;$('fin').hidden=true;$('end').hidden=true;
+  $('atk').classList.remove('tut-glow');$('boardwrap').classList.remove('tut-glow');
+  setFoe(k,hearts);freshState();resetPuppets();render();snap();musicOn();
+}
+$('skipTut').onclick=()=>{if(TUT&&(!busy||TUT.hold)){sfx('click');clearStop(0);goMap()}};
+
+
+// ---------- home screens: title, rune tower hub, forest map ----------
+// Areas in order. Only Crow's Orchard is open in this demo; the rest show on the map, locked.
+const AREAS=[
+  {name:"Crow's Orchard",boss:'Craww',x:205,y:262},
+  {name:'Candle Marsh',boss:'Wax Warden',x:640,y:785},
+  {name:'Echo Chapel',boss:'Hollow Choir',x:860,y:335},
+  {name:'Paper Glade',boss:'Mother Murmur',x:1110,y:862},
+  {name:'Webwood',boss:'Tangle',x:1185,y:395},
+  {name:"Malzhaar's tower",boss:'Malzhaar',x:1290,y:205}];
+// Stops on the map's painted path: three minion stops, then the area's boss. Positions are in the 1600x900 map.
+// fight: 'tut' = the tutorial crow chick, 'chick' = a crow chick, 'craww' = Craww. Locked areas have no fight yet.
+const STOPS=[
+  {a:0,x:330,y:792,fight:"tut",hearts:3},
+  {a:0,x:375,y:743,fight:"chick",hearts:4},
+  {a:0,x:328,y:400,fight:"chick",hearts:5},
+  {a:0,x:410,y:429,boss:1,fight:"craww"},
+  {a:1,x:551,y:505,fight:"drip",hearts:5},
+  {a:1,x:472,y:598,fight:"drip",hearts:6},
+  {a:1,x:532,y:663,fight:"drip",hearts:7},
+  {a:1,x:644,y:652,boss:1,fight:"warden"},
+  {a:2,x:728,y:628,fight:"shard",hearts:6},
+  {a:2,x:747,y:547,fight:"shard",hearts:7},
+  {a:2,x:708,y:498,fight:"shard",hearts:8},
+  {a:2,x:825,y:454,boss:1,fight:"choir"},
+  {a:3,x:987,y:534},
+  {a:3,x:912,y:690},
+  {a:3,x:1073,y:795},
+  {a:3,x:1229,y:790,boss:1},
+  {a:4,x:1343,y:727},
+  {a:4,x:1335,y:612},
+  {a:4,x:1235,y:532},
+  {a:4,x:1301,y:454,boss:1},
+  {a:5,x:1422,y:270,boss:1,mz:1}];
+// the route Pip walks, traced along the painted path (stops sit on it; i = index of the first point in each area)
+const ROUTE=[[285, 812], [330, 792], [375, 743], [335, 690], [308, 600], [306, 500], [318, 438], [328, 400], [371, 426], [410, 429], [472, 444], [524, 459], [551, 505], [543, 531], [500, 561], [472, 598], [480, 628], [509, 652], [532, 663], [590, 660], [644, 652], [690, 642], [728, 628], [775, 598], [764, 572], [747, 547], [718, 515], [708, 498], [727, 478], [771, 462], [825, 454], [878, 466], [945, 490], [987, 534], [990, 579], [970, 618], [912, 690], [906, 740], [940, 780], [985, 798], [1073, 795], [1160, 785], [1229, 790], [1285, 773], [1343, 727], [1374, 685], [1335, 612], [1300, 590], [1235, 532], [1225, 499], [1261, 477], [1301, 454], [1345, 425], [1393, 420], [1440, 385], [1452, 352], [1415, 318], [1410, 298], [1422, 270]];
+const OPEN_AREAS=3; // Crow's Orchard, then Candle Marsh once Craww is beaten, then Echo Chapel once the Wax Warden is beaten
+const ROUTE_AREA_END=[9,20,30]; // last route point of each open area (the boss stops of Craww, the Wax Warden and the Hollow Choir)
+const bossStop=k=>STOPS.findIndex(s=>s.boss&&s.a===k);
+const areaOpen=k=>k<OPEN_AREAS&&(k===0||PROG.cleared>bossStop(k-1));
+const RELICS=[
+  {k:'feather',name:'Craww feather',from:'Beat Craww',fx:'Your first word in a fight does double damage.'},
+  {k:'seal',name:'Wax seal',from:'Beat Wax Warden',fx:'Protect one tile from a boss power, once.'},
+  {k:'mask',name:'Choir mask',from:'Beat Hollow Choir',fx:'Clear all hushed tiles at once, one time.'},
+  {k:'mirror',name:'Murmur mirror',from:'Beat Mother Murmur',fx:'Swap two tiles on the board, once.'},
+  {k:'silk',name:'Tangle silk',from:'Beat Tangle',fx:'Halve the next hit you take.'}];
+let PROG={cleared:0}, CUR_STOP=null;   // progress lives in this page visit only (saving comes later)
+function clearStop(i){if(i===PROG.cleared)PROG.cleared=i+1;if(i===0)TUT_SEEN=true;save()}
+// ---------- saving: progress stays in this browser on this device (cleared stops, relics, equipped relics, screen, tutorial seen) ----------
+const SAVE_KEY='pipSave';
+let TUT_SEEN=false;   // the crow chick tutorial plays only the first time (Sid 2026-12-25)
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,cleared:PROG.cleared,equip:typeof EQUIP!=='undefined'?EQUIP:[],tut:TUT_SEEN,screen:SCREEN==='hub'||SCREEN==='title'?SCREEN:'map'}))}catch(e){}}
+function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!d||d.v!==1)return null;
+  PROG.cleared=Math.max(0,Math.min(STOPS.length,d.cleared|0));const earned=i=>{const b=bossStop(i);return b>=0&&PROG.cleared>b};
+  EQUIP=(Array.isArray(d.equip)?d.equip:[]).filter(i=>RELICS[i]&&earned(i)).slice(0,2);TUT_SEEN=!!d.tut||PROG.cleared>0;return d}catch(e){return null}}
+function stopState(i){const s=STOPS[i];if(!areaOpen(s.a))return'locked';if(i<PROG.cleared)return'cleared';if(i===PROG.cleared)return'current';return'locked'}
+function showScreen(k){
+  SCREEN=k;['title','intro','hub','map'].forEach(n=>$(n).hidden=n!==k);if(k!=='intro')save();
+  if(k){$('tip').hidden=true;$('end').hidden=true;$('fin').hidden=true}
+  if(k==='map')drawMap();
+  if(k==='hub')drawRelics();
+  if(window.PipMusic&&!SFX.muted)musicOn();
+}
+function goMap(){CUR_STOP=null;TUT=null;fin=null;busy=false;$('stage').classList.remove('tut');$('skipTut').hidden=true;$('help').hidden=false;showScreen('map')}
+function startStop(i){
+  const s=STOPS[i];if(!s||!s.fight||stopState(i)==='locked')return;
+  CUR_STOP=i;showScreen(null);
+  if(s.fight==='tut'&&!TUT_SEEN)startTutorial(s.hearts);else startFight(s.fight==='tut'?'chick':s.fight,s.hearts);
+  musicOn();
+}
+function stopName(i){const s=STOPS[i],A=AREAS[s.a],n=STOPS.filter((t,j)=>j<=i&&t.a===s.a&&!t.boss).length;
+  return s.boss?`${A.name}: ${A.boss}`:`${A.name}: stop ${n}`}
+function stopInfo(i){const s=STOPS[i];
+  if(s.fight==='tut')return TUT_SEEN?'A crow chick blocks the path.':'A crow chick blocks the path. Tips show you how to fight.';
+  if(s.fight==='chick')return'Another crow chick. Stand-in fight until more minions are built.';
+  if(s.fight==='craww')return'Craww, the Gag Crow, pecks your letters grey.';
+  if(s.fight==='drip')return'A wax drip oozes onto the path and seals a letter with wax.';
+  if(s.fight==='warden')return'The Wax Warden seals your letters with wax.';
+  if(s.fight==='shard')return'A mask shard swings on its rope and hushes a letter.';
+  if(s.fight==='choir')return'The Hollow Choir hushes a whole row until a 5 letter word cracks a mask.';return''}
+function drawMap(){
+  const W=$('stops');W.innerHTML='';
+  AREAS.forEach((A,k)=>{const d=document.createElement('div');d.className='area'+(areaOpen(k)?'':' locked');d.style.left=A.x+'px';d.style.top=A.y+'px';d.textContent=A.name;W.appendChild(d)});
+  const smooth=pts=>{let d=`M${pts[0][0]} ${pts[0][1]}`;for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+    d+=`C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0]} ${p2[1]}`}return d};
+  const openEnd=ROUTE_AREA_END[ROUTE_AREA_END.reduce((m,e,k)=>areaOpen(k)?k:m,0)];
+  $('trail').innerHTML=`<path class="lk" d="${smooth(ROUTE.slice(openEnd))}"/><path d="${smooth(ROUTE.slice(0,openEnd+1))}"/>`;
+  STOPS.forEach((s,i)=>{const st=stopState(i),b=document.createElement('button');
+    b.className=`stop ${st}${s.boss?' boss':''}${s.mz?' mz':''}`;b.style.left=s.x+'px';b.style.top=s.y+'px';
+    b.setAttribute('aria-label',stopName(i)+(st==='locked'?', locked':st==='cleared'?', cleared':', next stop'));
+    b.title=stopName(i)+(st==='locked'?' (locked)':'');
+    if(st==='locked')b.disabled=true;else b.onclick=()=>{sfx('click');startStop(i)};
+    W.appendChild(b)});
+}
+// relic xs along the centre stretch of the balcony; a relic is earned once its boss is beaten
+const RELIC_X=[565,685,805,925,1045];
+function drawRelics(){const bossBeaten=k=>{const i=STOPS.findIndex(s=>s.boss&&s.a===k);return i>=0&&PROG.cleared>i};
+  $('relics').innerHTML=RELICS.map((r,i)=>{const x=RELIC_X[i],top=x<1000?345:345-(x-1000)*.2,on=bossBeaten(i);
+    return `<div class="relic${on?' earned':''}${EQUIP.includes(i)?' equipped':''}" style="left:${x}px;top:${top}px"><div class="chain" style="height:${(400-top+(i%2?52:0)).toFixed(0)}px"></div><div class="slot" tabindex="0" role="button" data-i="${i}" aria-label="${r.name}. ${r.fx} ${on?(EQUIP.includes(i)?'Equipped. Press to take it off.':'Earned. Press to equip.'):r.from+' to earn it.'}"><img src="assets/relic_${r.k}${on?'':'_locked'}.webp" alt=""></div><div class="tag">${on?r.name:r.from}${EQUIP.includes(i)?'<span class="eq">Equipped</span>':''}</div></div>`}).join('')+'<div id="relicTip" aria-hidden="true"></div>';
+  $('relics').querySelectorAll('.slot').forEach(el=>{const sh=()=>relicTip(+el.dataset.i,el),hd=()=>$('relicTip').classList.remove('on');
+    el.onmouseenter=sh;el.onfocus=sh;el.onmouseleave=hd;el.onblur=hd;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}};
+    el.onclick=e=>{e.stopPropagation();const i=+el.dataset.i;if(el.parentNode.classList.contains('earned')){toggleEquip(i);drawRelics();const n=$('relics').querySelector(`.slot[data-i="${i}"]`);relicTip(i,n);n.focus({preventScroll:true});return}$('relicTip').classList.contains('on')&&$('relicTip').dataset.i==el.dataset.i?hd():sh()}})}
+// ---------- relics: tap an earned one in the tower to equip it (two at most; a third replaces the oldest). Each works once per fight ----------
+let EQUIP=[];   // RELICS indexes, page visit only like PROG
+const pipMax=()=>CFG.pipHearts+(FOE&&!TUT?FOE.area||0:0); // Pip gets one more heart in each new area: 5, 6, 7...
+const ACTIVE={seal:'Tap a tile to protect it from boss powers.',mask:1,mirror:'Tap two tiles to swap them.'};
+function relicOn(k){return !TUT&&!!S&&EQUIP.some(i=>RELICS[i].k===k)&&!(S.used||{})[k]}
+function useRelic(k){S.used=S.used||{};S.used[k]=1}
+function toggleEquip(i){const k=EQUIP.indexOf(i);if(k>=0)EQUIP.splice(k,1);else{EQUIP.push(i);if(EQUIP.length>2)EQUIP.shift()}sfx('click');save()}
+function drawRelBar(){const b=$('relBar');if(!b)return;if(TUT||!EQUIP.length||!S){b.innerHTML='';return}
+  b.innerHTML=EQUIP.map(i=>{const r=RELICS[i],used=S.used&&S.used[r.k],act=!!ACTIVE[r.k],pick=S.pick&&S.pick.k===r.k;
+    return `<button class="rb${used?' used':''}${pick?' pick':''}${act?'':' passive'}" data-k="${r.k}" ${used||!act?'aria-disabled="true"':''} aria-label="${r.name}: ${r.fx}${used?' Used this fight.':act?' Tap to use.':' Works by itself.'}" title="${r.name}: ${r.fx}${used?' (used this fight)':''}"><img src="assets/relic_${r.k}.webp" alt=""></button>`}).join('')}
+$('relBar').addEventListener('click',e=>{const b=e.target.closest('.rb');if(!b||busy||!S||S.phase!=='player')return;const k=b.dataset.k;if(!ACTIVE[k]||!relicOn(k))return;
+  if(k==='mask'){const n=S.tiles.filter(t=>t.hushed).length;if(!n){S.log='No tiles are hushed right now. Save the mask for later.';render();return}
+    S.tiles.forEach(t=>{if(t.hushed){t.hushed=0;t.fresh=1}});useRelic(k);sfx('special');S.log=`The Choir mask clears ${n} hushed ${n>1?'tiles':'tile'}.`;render();return}
+  S.sel=[];S.pick=S.pick&&S.pick.k===k?null:{k,a:null};S.log=S.pick?ACTIVE[k]:'';sfx('click');render()});
+function pickTile(i){const P=S.pick,t=S.tiles[i];
+  if(P.k==='seal'){if(t.hushed){S.log='Pick a tile that is free right now.';render();return}
+    t.guard=1;useRelic('seal');S.pick=null;sfx('shield');S.log=`The Wax seal protects ${faceOf(t)} from boss powers.`;render();return}
+  if(P.a==null){P.a=i;S.log='Now tap the tile to swap it with.';sfx('select');render();return}
+  if(P.a!==i){const a=P.a;[S.tiles[a],S.tiles[i]]=[S.tiles[i],S.tiles[a]];S.tiles[a].fresh=S.tiles[i].fresh=1;useRelic('mirror');sfx('shuffle');S.log='The Murmur mirror swaps two tiles.'}
+  S.pick=null;render()}
+// little parchment box beside a relic that says what it does
+function relicTip(i,el){const r=RELICS[i],t=$('relicTip'),on=el.parentNode.classList.contains('earned'),rel=el.parentNode,x=parseFloat(rel.style.left),
+  y=parseFloat(rel.style.top)+el.offsetTop+48,right=x<900;
+  t.className=(right?'r':'l')+(on?' earned':'');t.dataset.i=i;
+  t.innerHTML=`<h4>${r.name}</h4><p>${r.fx}</p><div class="st">${on?(EQUIP.includes(i)?'Equipped. Tap to take it off.':'Earned. Tap to take it into fights (2 at most).'):r.from+' to earn it'}</div>`;
+  t.style.top=y+'px';t.style.left=(right?x+66:x-66-250)+'px';requestAnimationFrame(()=>t.classList.add('on'))}
+drawRelics();
+// ---------- intro cutscene: one still and one line of story each; edit the lines here ----------
+const INTRO=[
+  {img:'intro_1',text:'Deep in the forest stands an old library tower, guarded by runes.'},
+  {img:'intro_2',text:'Inside it, a sleepy fox named Pip yawned over his books, then drifted off.'},
+  {img:'intro_3',text:'While he slept, the snake sorcerer Malzhaar crept in and stole every word from the forest.'},
+  {img:'intro_4',text:"Pip's friends woke up silent, unable to say a single thing."},
+  {img:'intro_5',text:'Now only Pip can win their words back, one letter at a time.'}];
+let introI=0,introLayer=0,introT=0;
+function introShow(i){introI=i;const s=INTRO[i],imgs=document.querySelectorAll('#intro img.still');
+  introLayer^=1;imgs[introLayer].src=`assets/${s.img}.webp`;imgs[introLayer].classList.add('on');imgs[introLayer^1].classList.remove('on');
+  const L=$('introLine');L.classList.add('fade');clearTimeout(introT);introT=setTimeout(()=>{L.textContent=s.text;L.classList.remove('fade')},i?300:0);
+  $('introN').textContent=`${i+1} of ${INTRO.length}`;$('introNext').textContent=i===INTRO.length-1?'Begin':'Next'}
+function startIntro(){document.querySelectorAll('#intro img.still').forEach(m=>m.classList.remove('on'));showScreen('intro');introShow(0);setTimeout(()=>$('introNext').focus(),50)}
+function introNext(){if(SCREEN!=='intro')return;sfx('click');if(introI<INTRO.length-1)introShow(introI+1);else showScreen('hub')}
+$('intro').addEventListener('click',e=>{if(e.target.id==='introSkip')return;introNext()});
+$('introSkip').onclick=e=>{e.stopPropagation();sfx('click');showScreen('hub')};
+addEventListener('keydown',e=>{if(SCREEN!=='intro')return;if(e.key==='Escape'){e.preventDefault();showScreen('hub')}else if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();introNext()}});
+$('playBtn').onclick=()=>{sfx('click');startIntro()};
+$('toMap').onclick=()=>{sfx('click');showScreen('map')};
+$('hubBack').onclick=()=>{sfx('click');showScreen('title')};
+$('mapBack').onclick=()=>{sfx('click');showScreen('hub')};
+// settings, from the gear on every screen
+function openSet(){sfx('click');$('setLeave').hidden=!!SCREEN||CUR_STOP==null;drawSet();$('settings').hidden=false;setTimeout(()=>$('setClose').focus(),50)}
+function closeSet(){$('settings').hidden=true}
+document.querySelectorAll('.gear,#gearF,#titleSet').forEach(b=>b.onclick=openSet);
+$('setClose').onclick=()=>{sfx('click');closeSet()};
+$('settings').addEventListener('click',e=>{if(e.target.id==='settings')closeSet()});
+$('setSound').onclick=()=>{$('mute').click()};
+document.querySelectorAll('#setDiff button').forEach(b=>b.onclick=()=>{sfx('click');DIFF_K=b.dataset.k;try{localStorage.setItem('pipDiff',DIFF_K)}catch(e){}drawSet()});
+$('setLeave').onclick=()=>{sfx('click');closeSet();musicOff(.4);goMap()};
+$('fightBack').onclick=()=>{sfx('click');musicOff(.4);goMap()};
+
+// ---------- keep state across a page reload ----------
+function snap(){try{window.claude?.hot?.snapshot(()=>({v:2,screen:SCREEN,prog:PROG,cur:CUR_STOP,fight:(!SCREEN&&S&&!TUT&&S.phase==='player'&&FOE&&FOE.key)?{S,uid,foe:FOE.key,hearts:FOE.hearts}:null}))}catch(e){}}
+
+// ---------- load dictionary ----------
+async function loadWords(){
+  const res=await fetch('words.txt');
+  const total=+res.headers.get('content-length')||2300000;
+  const reader=res.body.getReader();let got=0,chunks=[];
+  for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;$('lp').textContent=Math.min(99,Math.round(got/total*100))+'%'}
+  const text=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+  const arr=text.split('\n');DICT=new Set(arr);SHORT=arr.filter(w=>w.length<=5);BYLEN=arr.filter(w=>w.length>=3).sort((a,b)=>b.length-a.length);
+}
+function preload(){const srcs=[...document.querySelectorAll('#stage img')].map(i=>i.src).concat(['title_shot5','logo_lettered','intro_1','intro_2','intro_3','intro_4','intro_5','hub_rune_tower_v2','relic_feather','map','map_stop_locked','map_stop_cleared','map_stop_current','map_stop_boss','ui2_toggle_on','ui2_toggle_off','ui2_relic_slot'].map(k=>`assets/${k}.webp`)).concat(['chick_side','chick_attack','craww_side','drip_side','drip_attack','warden_side','marsh','relic_seal','shard_side','choir_side','chapel','relic_mask'].map(k=>`assets/${k}.webp`)).concat(Object.keys(TB).map(k=>`assets/tiles_${k}.webp`),['empty','half','full'].flatMap(k=>[`assets/ui_heart_pip_${k}.webp`,`assets/ui_heart_boss_${k}.webp`]));
+  return Promise.all(srcs.map(s=>new Promise(r=>{const i=new Image();i.onload=i.onerror=r;i.src=s})))}
+function start(data){
+  Promise.all([loadWords(),preload()]).then(()=>{
+    const sv=loadSave();if(!(data&&data.v===2)&&sv)data={v:2,screen:sv.screen,prog:PROG,cur:null}; // a new visit opens where this device left off
+    if(data&&data.v===2&&data.prog)PROG=data.prog;
+    const f=data&&data.v===2?data.fight:null;
+    if(f&&f.S&&f.S.tiles&&f.S.tiles.length===16&&FOES[f.foe]){
+      CUR_STOP=data.cur??null;setFoe(f.foe);FOE.hearts=f.hearts||FOE.hearts;showScreen(null);
+      S=f.S;uid=f.uid||1000;S.phase='player';S.sel=[];$('loading').remove();resetPuppets();render();snap();return}
+    const k=data&&data.v===2?data.screen:null;
+    if(k==='intro')startIntro();else if(k==='hub'||k==='map')showScreen(k);else if(data&&data.v===2&&data.cur!=null)showScreen('map');else showScreen('title');
+    $('loading').remove();snap();
+  }).catch(err=>{$('loading').textContent='Could not load the word list. Reload the page to try again.';console.error(err)});
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
