@@ -14,8 +14,10 @@ html,body{margin:0;height:100%;background:#1d120b;overflow:hidden}
 body{font:500 16px/1.3 Fredoka,system-ui,sans-serif;color:var(--bark);display:grid;place-items:center}
 /* two fonts only (Sid 2026-12-24: "pick a few and use it everywhere"): Fredoka for all titles, names, buttons and labels; IM Fell English only for the story lines in the cutscene */
 h1,h2,h3,h4{font-family:Fredoka,system-ui,sans-serif}
-#wrap{width:100vw;height:100vh;display:grid;place-items:center}
-#stage{width:1600px;height:900px;position:relative;transform-origin:center;flex:none;overflow:hidden;border-radius:18px;background:#c99a62 url(assets/orchard.webp) center/cover no-repeat}
+#wrap{position:relative;width:100vw;height:100vh;display:grid;place-items:center}
+/* edge to edge (Sid 2026-12-25): no frame or rounded corners; the 16:9 game scales to the window, and any spare edge shows a blurred copy of the current scene */
+#bgfill{position:fixed;inset:-60px;background:#1d120b center/cover no-repeat;filter:blur(30px) brightness(.6) saturate(1.1);pointer-events:none}
+#stage{width:1600px;height:900px;position:relative;transform-origin:center;flex:none;overflow:hidden;background:#c99a62 url(assets/orchard.webp) center/cover no-repeat}
 #stage::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 40% 55% at 50% 62%,rgba(30,16,8,.22),transparent 70%);pointer-events:none}
 button{font:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:focus-visible,input:focus-visible{outline:4px solid var(--teal);outline-offset:3px;border-radius:14px}
@@ -274,7 +276,7 @@ img{user-select:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
-<div id="wrap"><div id="stage">
+<div id="bgfill" aria-hidden="true"></div><div id="wrap"><div id="stage">
   <div class="plate l"><div class="nameplate"><img src="assets/ui_plate_pip.webp" alt=""><h2>Pip</h2></div><div class="hearts" id="pipH" aria-label="Pip's hearts"></div><div class="status" id="pipS"></div><div class="relbar" id="relBar" aria-label="Equipped relics"></div></div>
   <div class="plate r"><div class="nameplate"><img src="assets/ui_plate_boss.webp" alt=""><h2 id="foeName">Craww</h2></div><div class="hearts" id="crwH" aria-label="Craww's hearts"></div><div class="status" id="crwS"></div></div>
 
@@ -442,7 +444,7 @@ function setFoe(k,hearts){const D=DIFF[DIFF_K];FOE={...FOES[k],...(typeof D[k]==
   CHAR.craww=FOE_CHAR[k];$('craww').className='rig';buildRig('craww');{const el=$('craww'),C=CHAR.craww;el.classList.toggle('hang',!!FOE.hang);el.classList.toggle('f-shard',!!C.rope);
     if(C.rope){const w=C.poses[0].w*C.h/C.poses[0].h,top=C.y-C.h;el.style.setProperty('--rx',(C.rope*w).toFixed(0)+'px');el.style.setProperty('--rh',(top+10)+'px');el.style.setProperty('--py',(-top)+'px');
       el.querySelector('.bob').insertAdjacentHTML('beforeend',`<div class="eyeflash" style="left:${(C.eye[0]*w).toFixed(0)}px;top:${(C.eye[1]*C.h).toFixed(0)}px"></div>`)}}$('craww').setAttribute('aria-label',FOE.aria||(k==='chick'?'The crow chick':'Craww the Gag Crow'));
-  $('stage').style.backgroundImage=`url(assets/${FIGHT_BG[FOE.area||0]}.webp)`;
+  $('stage').style.backgroundImage=`url(assets/${FIGHT_BG[FOE.area||0]}.webp)`;setFill(FIGHT_BG[FOE.area||0]);
   const n=$('foeName');n.textContent=FOE.name;n.style.fontSize=FOE.name.length>10?'22px':FOE.name.length>6?'25px':'';FIGHT_MUSIC=FOE.music;if(window.PipMusic&&PipMusic.playing)musicOn()}
 const pup=id=>$(id).querySelector('.puppet');
 const faceT={};
@@ -484,6 +486,7 @@ function drawMute(){const b=$('mute');b.classList.toggle('off',SFX.muted);b.setA
 $('mute').onclick=()=>{SFX.muted=!SFX.muted;drawMute();drawSet();if(SFX.muted)musicOff(.3);else{sfx('click');musicOn()}};drawMute();
 
 // ---------- scale stage ----------
+function setFill(k){$('bgfill').style.backgroundImage=k?`url(assets/${k}.webp)`:'none'}
 function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);$('stage').style.transform=`scale(${s})`}
 addEventListener('resize',fit);fit();
 
@@ -828,7 +831,7 @@ function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null
   EQUIP=(Array.isArray(d.equip)?d.equip:[]).filter(i=>RELICS[i]&&earned(i)).slice(0,2);TUT_SEEN=!!d.tut||PROG.cleared>0;return d}catch(e){return null}}
 function stopState(i){const s=STOPS[i];if(!areaOpen(s.a))return'locked';if(i<PROG.cleared)return'cleared';if(i===PROG.cleared)return'current';return'locked'}
 function showScreen(k){
-  SCREEN=k;['title','intro','hub','map'].forEach(n=>$(n).hidden=n!==k);if(k!=='intro')save();
+  SCREEN=k;['title','intro','hub','map'].forEach(n=>$(n).hidden=n!==k);if(k)setFill({title:'title_shot5',hub:'hub_rune_tower_v2',map:'map'}[k]);if(k!=='intro')save();
   if(k){$('tip').hidden=true;$('end').hidden=true;$('fin').hidden=true}
   if(k==='map')drawMap();
   if(k==='hub')drawRelics();
