@@ -1,9 +1,10 @@
 # Changelog
 
-The game has gone through 36 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
+The game has gone through 37 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
 
 | Date | Version | What changed |
 |---|---|---|
+| 2026-12-25 | v37 | A full screen button sits in the top corner of the title screen. Press it again, or Escape, to leave full screen. The browser tab now shows the game’s name, Pip: Lost for Words. |
 | 2026-12-25 | v36 | The game fills the browser window edge to edge, with no frame or rounded corners. If the window isn’t 16:9, the spare edges show a soft blurred copy of the scene. |
 | 2026-12-25 | v35 | Progress now saves in the browser on each device. The game reopens on the screen you left, and the tutorial runs only the first time. |
 | 2026-12-24 | v34 | Relics can be equipped by tapping them in the rune tower, two at a time. Equipped relics show under Pip’s hearts and work once per fight. Pip gets one more heart in each new area. |

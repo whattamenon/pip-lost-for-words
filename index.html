@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pip vs Craww demo</title>
+<title>Pip: Lost for Words</title>
 <meta name="claude:search" content="A playable browser demo of one turn-based word battle in a painted storybook orchard: a fox hero spells words from a 4 by 4 board of wooden letter tiles to knock hearts off a crow boss, who pecks tiles grey on its turn. Both characters are cut-out puppets that bob, hop and flinch. Long words earn heal, shield and poison tiles, and a timed typing finisher ends the fight.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=IM+Fell+English&display=swap" rel="stylesheet">
@@ -178,6 +178,10 @@ img{user-select:none;-webkit-user-drag:none}
 .gear img,.back img,#gearF img{width:100%;height:100%;display:block}
 .back{position:absolute;top:22px;left:24px;width:78px;height:78px;z-index:2;filter:drop-shadow(0 3px 2px rgba(30,15,8,.45))}
 .gear:active,.back:active,#gearF:active{transform:scale(.94)}
+/* full screen button, title screen only (Sid 2026-12-25) */
+#fsBtn{position:absolute;top:22px;right:24px;width:78px;height:78px;z-index:2;filter:drop-shadow(0 3px 2px rgba(30,15,8,.45))}
+#fsBtn img{width:100%;height:100%;display:block}
+#fsBtn:active{transform:scale(.94)}
 .banner{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:var(--cream);border:4px solid var(--bark);border-radius:20px;padding:6px 30px;font-size:34px;font-weight:700;color:var(--bark);box-shadow:0 5px 0 rgba(40,20,10,.45);white-space:nowrap}
 /* hub */
 #hub{background-image:url(assets/hub_rune_tower_v2.webp)}
@@ -323,6 +327,7 @@ img{user-select:none;-webkit-user-drag:none}
 
   <section class="scr" id="title" hidden aria-label="Title screen">
     <div id="logo"><img src="assets/logo_lettered.webp" alt="Pip: Lost for Words"></div>
+    <button id="fsBtn" aria-label="Full screen" hidden><img src="assets/ui2_icon_fullscreen.webp" alt=""></button>
     <div id="titleBtns"><button class="wide" id="playBtn">Play</button><button class="wide alt" id="titleSet">Settings</button></div>
   </section>
 
@@ -921,6 +926,11 @@ $('intro').addEventListener('click',e=>{if(e.target.id==='introSkip')return;intr
 $('introSkip').onclick=e=>{e.stopPropagation();sfx('click');showScreen('hub')};
 addEventListener('keydown',e=>{if(SCREEN!=='intro')return;if(e.key==='Escape'){e.preventDefault();showScreen('hub')}else if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){e.preventDefault();introNext()}});
 $('playBtn').onclick=()=>{sfx('click');startIntro()};
+// full screen: press the corner button on the title screen; press it again or Escape to leave. Hidden where the browser or the page's frame doesn't allow it
+const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function drawFs(){const b=$('fsBtn');b.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled);b.querySelector('img').src=`assets/ui2_icon_${fsOn()?'fullscreen_exit':'fullscreen'}.webp`;b.setAttribute('aria-label',fsOn()?'Leave full screen':'Full screen')}
+$('fsBtn').onclick=()=>{sfx('click');const d=document,el=d.documentElement;try{if(fsOn())(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(r&&r.catch)r.catch(()=>{})}}catch(e){}};
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{drawFs();fit()}));drawFs();
 $('toMap').onclick=()=>{sfx('click');showScreen('map')};
 $('hubBack').onclick=()=>{sfx('click');showScreen('title')};
 $('mapBack').onclick=()=>{sfx('click');showScreen('hub')};
