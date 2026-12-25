@@ -6,8 +6,6 @@ Pip: Lost for Words is an original turn-based word-battle game, vibe coded by Si
 
 The game is still being built. What you can play now is an early version, and the full game will grow in this same repo, one area at a time.
 
-I’m Siddharth Menon, a product designer, and this is a portfolio project I made from start to finish: the idea, the story, the characters, the rules, the look, the sound direction and every round of testing. It’s a vibe-coded game: I made it by working with two AI tools, Google Gemini for the art and Claude for the code, and I directed every step. The sections below show what the game is, how to play it and how I made it.
-
 ## The story
 
 Deep in a forest of chatty animals stands an old library tower, guarded by runes. One evening Pip, a sly young fox, dozed off there over his books.
@@ -50,15 +48,6 @@ Each area has three minion fights before its boss, and each area is a step harde
 
 Coming next, in this same repo: the last three areas and Malzhaar, rune tower upgrades and a phone layout.
 
-## How I made it
-
-- **Concept and design:** I worked out the whole game in conversation before building anything: story, characters, rules, bosses and relics. I then picked the look from side by side options (warm storybook art, a stage above the board, a cutaway tower).
-- **Art:** every picture was generated in Google Gemini from prompts I wrote and refined. A shared style prompt and a character sheet for each character keep the art consistent. The sheets were then cut into separate pieces for the game.
-- **Sound effects:** made with help from ElevenLabs (elevenlabs.io), from my prompts. The Hollow Choir’s hush is a stand-in for now.
-- **Music:** written as code that plays in the browser: a flute and harp title theme and two battle themes.
-- **Code:** vibe coded with Claude, an AI assistant by Anthropic. I directed every feature and played and tuned each version. Claude wrote the code to my direction.
-- **Testing:** I played every version and changed it from what I and friends found, for example making the early fights harder after a friend found them too easy.
-
 The full history of changes is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Built with
@@ -71,4 +60,4 @@ To run it on your own computer, download the repo and serve the folder with any 
 
 ## Credits and license
 
-Created by Siddharth Menon. Sound effects made with help from ElevenLabs (elevenlabs.io). The code is under the MIT license.
+Created by Siddharth Menon. Vibe coded with Claude and Gemini. Sound effects with help from ElevenLabs (elevenlabs.io). The code is under the MIT license.
