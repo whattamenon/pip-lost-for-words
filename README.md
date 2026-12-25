@@ -71,4 +71,4 @@ To run it on your own computer, download the repo and serve the folder with any 
 
 ## Credits and license
 
-Game, design, story and characters by Siddharth Menon. Sound effects made with help from ElevenLabs (elevenlabs.io). The code is under the MIT license. The art, characters, story and names are © 2026 Siddharth Menon, all rights reserved.
+Created by Siddharth Menon. Sound effects made with help from ElevenLabs (elevenlabs.io). The code is under the MIT license.
