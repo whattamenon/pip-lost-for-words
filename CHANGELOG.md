@@ -1,9 +1,10 @@
 # Changelog
 
-The game has gone through 37 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
+The game has gone through 38 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
 
 | Date | Version | What changed |
 |---|---|---|
+| 2026-12-26 | v38 | Paper Glade opens: three page wisp fights, then Mother Murmur. She flips letters backwards for two rounds, and a word that uses a flipped letter turns it back. Beating her earns the Murmur mirror. On screens smaller than 1600 by 900, like phones and most laptops, the game now sits in the middle instead of being cut off at the right and bottom. End cards now say each relic hangs in the rune tower. |
 | 2026-12-25 | v37 | A full screen button sits in the top corner of the title screen. Press it again, or Escape, to leave full screen. The browser tab now shows the game’s name, Pip: Lost for Words. |
 | 2026-12-25 | v36 | The game fills the browser window edge to edge, with no frame or rounded corners. If the window isn’t 16:9, the spare edges show a soft blurred copy of the scene. |
 | 2026-12-25 | v35 | Progress now saves in the browser on each device. The game reopens on the screen you left, and the tutorial runs only the first time. |
