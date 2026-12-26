@@ -1,9 +1,10 @@
 # Changelog
 
-The game has gone through 40 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
+The game has gone through 41 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
 
 | Date | Version | What changed |
 |---|---|---|
+| 2026-12-26 | v41 | Settings has a Reset button under Progress. Tap it, then tap Yes, reset to clear every stop you've beaten, your relics and the tutorial on this device, or Cancel to keep them. Sound and difficulty stay as they are, and the game goes back to the title screen. The button is greyed out until there's something to reset. |
 | 2026-12-26 | v40 | Malzhaar's tower opens, the last fight of the demo. Malzhaar uses a different boss power each turn: he pecks letters grey, seals them with wax, hushes a row, flips letters and webs a pair. At half hearts he lifts his lantern and steals letters for two rounds, and they come back as new letters. The finisher has 12 words, and beating him ends the demo. The Choir mask also returns stolen letters. A cleared tower stop on the map shows a star. |
 | 2026-12-26 | v39 | Webwood opens: three spiderling fights, then Tangle. Spiders web two side-by-side letters into a pair, and a word that uses one of them must use both. Using both snaps the web, and webs also dry up after a few rounds. Beating Tangle earns the Tangle silk. The Choir mask now frees webbed and flipped tiles too. When Pip has more than 8 hearts they shrink to stay on one row, and big bosses keep to two rows. |
 | 2026-12-26 | v38 | Paper Glade opens: three page wisp fights, then Mother Murmur. She flips letters backwards for two rounds, and a word that uses a flipped letter turns it back. Beating her earns the Murmur mirror. On screens smaller than 1600 by 900, like phones and most laptops, the game now sits in the middle instead of being cut off at the right and bottom. End cards now say each relic hangs in the rune tower. |

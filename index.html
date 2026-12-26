@@ -258,6 +258,7 @@ img{user-select:none;-webkit-user-drag:none}
 .seg button:first-child{border-left:0}
 .seg button[aria-checked=true]{background:var(--ember);color:var(--cream)}
 #diffNote{margin:6px 0 0;font-size:15px;color:#7a5a45}
+#resetRow{margin-top:8px}.seg button.danger{background:#b5452c;color:var(--cream)}.seg button:disabled{opacity:.5;cursor:default}.seg button[hidden]{display:none}#resetNote{margin:6px 0 0;font-size:15px;color:#9a3b25}#resetNote[hidden]{display:none}
 #setLeave[hidden]{display:none}
 #fin:not([hidden])~#gearF{display:none}
 #fightBack{position:absolute;right:164px;bottom:52px;width:60px;height:60px;z-index:4;filter:drop-shadow(0 3px 2px rgba(30,15,8,.4))}
@@ -353,6 +354,8 @@ img{user-select:none;-webkit-user-drag:none}
     <div class="setrow"><span>Sound and music</span><button class="tog" id="setSound" role="switch" aria-checked="true" aria-label="Sound and music"></button></div>
     <div class="setrow"><span>Difficulty</span><div class="seg" id="setDiff" role="radiogroup" aria-label="Difficulty"><button data-k="easy">Easy</button><button data-k="normal">Normal</button><button data-k="hard">Hard</button></div></div>
     <p id="diffNote">A new difficulty starts with your next fight.</p>
+    <div class="setrow" id="resetRow"><span id="resetT">Progress</span><div class="seg" id="resetBox"><button id="resetBtn">Reset</button><button id="resetNo" hidden>Cancel</button><button id="resetYes" class="danger" hidden>Yes, reset</button></div></div>
+    <p id="resetNote" hidden>This clears every stop you've beaten, your relics and the tutorial on this device. Sound and difficulty stay as they are.</p>
     <button class="wide" id="setLeave" hidden>Leave fight</button>
   </div></div>
 
@@ -996,7 +999,7 @@ $('toMap').onclick=()=>{sfx('click');showScreen('map')};
 $('hubBack').onclick=()=>{sfx('click');showScreen('title')};
 $('mapBack').onclick=()=>{sfx('click');showScreen('hub')};
 // settings, from the gear on every screen
-function openSet(){sfx('click');$('setLeave').hidden=!!SCREEN||CUR_STOP==null;drawSet();$('settings').hidden=false;setTimeout(()=>$('setClose').focus(),50)}
+function openSet(){sfx('click');$('setLeave').hidden=!!SCREEN||CUR_STOP==null;drawSet();resetAsk(false);$('settings').hidden=false;setTimeout(()=>$('setClose').focus(),50)}
 function closeSet(){$('settings').hidden=true}
 document.querySelectorAll('.gear,#gearF,#titleSet').forEach(b=>b.onclick=openSet);
 $('setClose').onclick=()=>{sfx('click');closeSet()};
@@ -1004,6 +1007,12 @@ $('settings').addEventListener('click',e=>{if(e.target.id==='settings')closeSet(
 $('setSound').onclick=()=>{$('mute').click()};
 document.querySelectorAll('#setDiff button').forEach(b=>b.onclick=()=>{sfx('click');DIFF_K=b.dataset.k;try{localStorage.setItem('pipDiff',DIFF_K)}catch(e){}drawSet()});
 $('setLeave').onclick=()=>{sfx('click');closeSet();musicOff(.4);goMap()};
+// reset progress: first tap asks, second tap clears this device's save and goes back to the title
+function resetAsk(on){$('resetT').textContent=on?'Start over?':'Progress';$('resetBtn').hidden=on;$('resetYes').hidden=$('resetNo').hidden=!on;$('resetNote').hidden=!on;
+  const none=!PROG.cleared&&!EQUIP.length&&!TUT_SEEN;$('resetBtn').disabled=none;$('resetBtn').title=none?'Nothing to reset yet':'';if(on)setTimeout(()=>$('resetNo').focus(),20)}
+$('resetBtn').onclick=()=>{sfx('click');resetAsk(true)};
+$('resetNo').onclick=()=>{sfx('click');resetAsk(false);$('resetBtn').focus()};
+$('resetYes').onclick=()=>{sfx('click');PROG={cleared:0};EQUIP=[];TUT_SEEN=false;closeSet();musicOff(.4);goMap();showScreen('title');save();snap()};
 $('fightBack').onclick=()=>{sfx('click');musicOff(.4);goMap()};
 
 // ---------- keep state across a page reload ----------
