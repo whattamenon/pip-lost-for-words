@@ -1,9 +1,10 @@
 # Changelog
 
-The game has gone through 38 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
+The game has gone through 39 versions since 23 December 2026. Early versions are grouped where several came out together. Dates are UTC, newest first, and every change from now on gets its own row.
 
 | Date | Version | What changed |
 |---|---|---|
+| 2026-12-26 | v39 | Webwood opens: three spiderling fights, then Tangle. Spiders web two side-by-side letters into a pair, and a word that uses one of them must use both. Using both snaps the web, and webs also dry up after a few rounds. Beating Tangle earns the Tangle silk. The Choir mask now frees webbed and flipped tiles too. When Pip has more than 8 hearts they shrink to stay on one row, and big bosses keep to two rows. |
 | 2026-12-26 | v38 | Paper Glade opens: three page wisp fights, then Mother Murmur. She flips letters backwards for two rounds, and a word that uses a flipped letter turns it back. Beating her earns the Murmur mirror. On screens smaller than 1600 by 900, like phones and most laptops, the game now sits in the middle instead of being cut off at the right and bottom. End cards now say each relic hangs in the rune tower. |
 | 2026-12-25 | v37 | A full screen button sits in the top corner of the title screen. Press it again, or Escape, to leave full screen. The browser tab now shows the game’s name, Pip: Lost for Words. |
 | 2026-12-25 | v36 | The game fills the browser window edge to edge, with no frame or rounded corners. If the window isn’t 16:9, the spare edges show a soft blurred copy of the scene. |
