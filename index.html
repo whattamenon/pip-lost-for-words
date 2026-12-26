@@ -94,7 +94,7 @@ img{user-select:none;-webkit-user-drag:none}
 .tile.used .tb{top:44%}
 .tile.used .ch,.tile.used .v{transform:translateY(-8px)}
 .tile.hushed{cursor:not-allowed}
-.tile.hushed .ch{color:#5e5853;text-shadow:none}.tile.hushed .v{color:#5e5853}.tile.h-flip .ch{transform:scaleX(-1);color:#6d655c;opacity:.85}.tile.h-flip .v{opacity:0}
+.tile.hushed .ch{color:#5e5853;text-shadow:none}.tile.hushed .v{color:#5e5853}.tile.h-flip .ch{transform:scaleX(-1);color:#6d655c;opacity:.85}.tile.h-flip .v{opacity:0}.tile.h-stolen .tb{opacity:.14}.tile.h-stolen .ch,.tile.h-stolen .v{visibility:hidden}.tile.h-stolen{border-radius:16px;box-shadow:inset 0 0 22px 4px rgba(246,190,80,.75)}
 .tile.strong .tb{filter:drop-shadow(0 0 6px #ffc94a) drop-shadow(0 0 3px #ffc94a)}
 .tile.new{animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(.3)}}
@@ -238,7 +238,7 @@ img{user-select:none;-webkit-user-drag:none}
 .stop.cleared{background-image:url(assets/map_stop_cleared.webp)}
 .stop.current{background-image:url(assets/map_stop_current.webp);animation:stopPulse 1.2s ease-in-out infinite alternate}
 .stop.mz{background-image:url(assets/map_stop_boss.webp)}
-.stop.mz.locked{filter:grayscale(.6) brightness(.8) drop-shadow(0 4px 3px rgba(20,10,5,.5))}
+.stop.mz.locked{filter:grayscale(.6) brightness(.8) drop-shadow(0 4px 3px rgba(20,10,5,.5))}.stop.mz.cleared::after{content:'';position:absolute;right:-10px;top:-12px;width:44px;height:44px;background:url(assets/map_stop_cleared.webp) center/contain no-repeat}
 .stop:not(.locked):hover{transform:translate(-50%,-50%) scale(1.08)}
 @keyframes stopPulse{from{filter:drop-shadow(0 4px 3px rgba(20,10,5,.5))}to{filter:drop-shadow(0 0 14px #ffc94a) drop-shadow(0 4px 3px rgba(20,10,5,.5))}}
 .area{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;background:var(--cream);border:3px solid var(--bark);border-radius:16px;padding:3px 14px;font-size:20px;font-weight:700;white-space:nowrap;box-shadow:0 4px 0 rgba(40,20,10,.45);pointer-events:none}
@@ -403,7 +403,12 @@ const FOES={
     hearts:8,hit:3,bigEvery:3,bigHit:4,peck:0,pairs:1,maxPairs:2,last:2,finWords:3,finStart:12,finAdd:4,finMax:14,missHeal:2},
   tangle:{key:'tangle',name:'Tangle',the:'Tangle',The:'Tangle',poss:"Tangle's",pr:'It',music:'battleB',area:4,pow:'tangle',aria:'Tangle the spider',
     hearts:14,hit:3,bigEvery:CFG.bigEvery,bigHit:5,peck:0,pairs:2,maxPairs:3,last:3,
-    ramp:CFG.crawwRamp,finWords:10,finStart:CFG.finStart,finAdd:CFG.finAdd,finMax:CFG.finMax,missHeal:CFG.missHeal}};
+    ramp:CFG.crawwRamp,finWords:10,finStart:CFG.finStart,finAdd:CFG.finAdd,finMax:CFG.finMax,missHeal:CFG.missHeal},
+  // Malzhaar's tower: a different boss power each turn (peck, seal, hush a row, flip, web); at half hearts he lifts his lantern and steals letters for two rounds
+  malz:{key:'malz',name:'Malzhaar',the:'Malzhaar',The:'Malzhaar',poss:"Malzhaar's",pr:'He',music:'battleB',area:5,pow:'malz',aria:'Malzhaar the snake sorcerer',
+    startLog:'Malzhaar uses a different boss power every turn. At half hearts he lifts his lantern and starts stealing letters.',
+    hearts:16,hit:3,bigEvery:CFG.bigEvery,bigHit:6,peck:2,steal:2,rows:1,rowEvery:1,pairs:1,maxPairs:2,last:2,
+    ramp:CFG.crawwRamp,finWords:12,finStart:CFG.finStart,finAdd:CFG.finAdd,finMax:CFG.finMax,missHeal:CFG.missHeal}};
 // how each enemy's tile power reads and sounds ('grey' = pecked grey, 'wax' = sealed with wax); both last one round
 const POW={
   grey:{tile:'pecked_grey',name:'pecked grey',intro:'pecks letters grey',does:L=>`pecks ${L} grey for a round`,hit:'pecks Pip',big:'dives hard',miss:'dives, but the shield blocks it',hitSfx:'peck',powSfx:'stone',mark:1},
@@ -413,15 +418,20 @@ const POW={
   flip:{tile:'flipped',name:'flipped backwards',intro:'flips letters backwards',does:(L,n)=>`flips ${L} backwards. Spell a word with ${n>1?'one of those letters':'that letter'} to turn it back`,hit:'swoops at Pip',big:'whirls into Pip',miss:'swoops, but the shield blocks it',hitSfx:'',powSfx:'flipS',mark:'flip'},
   murmur:{tile:'flipped',name:'flipped backwards',intro:'flips letters backwards for two rounds',does:(L,n)=>`flips ${L} backwards for two rounds. Spell a word with ${n>1?'one of those letters':'that letter'} to turn it back`,hit:'claws at Pip',big:'lets out a rustling scream',miss:'claws, but the shield blocks it',hitSfx:'',powSfx:'flip',mark:'flip'},
   web:{tile:'web_l',name:'webbed',intro:'webs letters together in pairs',does:(L,n)=>`webs ${L} together. Use both letters of a pair in one word, or neither`,hit:'bites Pip',big:'pounces on Pip',miss:'bites, but the shield blocks it',hitSfx:'',powSfx:'webS',mark:'web'},
-  tangle:{tile:'web_l',name:'webbed',intro:'webs letters together in pairs',does:(L,n)=>`webs ${L} together. Use both letters of a pair in one word, or neither`,hit:'stabs at Pip',big:'drops on Pip from above',miss:'stabs, but the shield blocks it',hitSfx:'',powSfx:'web',mark:'web'}};
+  tangle:{tile:'web_l',name:'webbed',intro:'webs letters together in pairs',does:(L,n)=>`webs ${L} together. Use both letters of a pair in one word, or neither`,hit:'stabs at Pip',big:'drops on Pip from above',miss:'stabs, but the shield blocks it',hitSfx:'',powSfx:'web',mark:'web'},
+  malz:{tile:'pecked_grey',name:'hushed',intro:'uses a different boss power',does:L=>'',hit:'strikes Pip with his staff',big:'lashes out with his tail',miss:'strikes, but the shield blocks it',hitSfx:'',powSfx:'',mark:'grey'},
+  lantern:{tile:'normal',name:'stolen',intro:'steals letters',does:(L,n)=>`steals ${L} with his lantern for two rounds`,hit:'strikes Pip with his staff',big:'lashes out with his tail',miss:'strikes, but the shield blocks it',hitSfx:'',powSfx:'steal',mark:'stolen'}};
+// Malzhaar's power this turn: the five boss powers in turn, then only the lantern once it's lifted
+const MZ_ORDER=['grey','wax','choir','murmur','tangle'];
+function mzPow(){const k=S.mz2?'lantern':MZ_ORDER[(S.turn-1)%5],P={...POW[k],hit:POW.malz.hit,big:POW.malz.big,miss:POW.malz.miss,hitSfx:''};if(k==='grey')P.powSfx='peck';return P}
 const powOf=f=>POW[f.pow||(f.area===1?'wax':'grey')];
 const ppOf=f=>({He:'his',She:'her'})[f.pr]||'its';
 let FOE=FOES.craww;
 // difficulty (Settings): Craww's numbers and a heart bonus for the crow chicks at stops 2-3 (tutorial chick unchanged)
 const DIFF={
-  easy:  {label:'Easy',  craww:{hearts:5, peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25},warden:{hearts:6, peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:1,bigHit:2},choir:{hearts:8, rows:1,rowEvery:2,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:3},murmur:{hearts:10,peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:4},tangle:{hearts:11,pairs:1,maxPairs:2,last:2,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:4},chick:-1},
-  normal:{label:'Normal',craww:{hearts:7, peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8}, warden:{hearts:8, peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:2,bigHit:3}, choir:{hearts:10,rows:1,rowEvery:1,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:4}, murmur:{hearts:12,peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:5}, tangle:{hearts:14,pairs:2,maxPairs:3,last:3,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:5}, chick:0},
-  hard:  {label:'Hard',  craww:{hearts:10,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9},warden:{hearts:11,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:3,bigHit:4},choir:{hearts:13,rows:2,rowEvery:1,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:5},murmur:{hearts:14,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:6},tangle:{hearts:16,pairs:2,maxPairs:4,last:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:6},chick:1}};
+  easy:  {label:'Easy',  craww:{hearts:5, peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25},warden:{hearts:6, peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:1,bigHit:2},choir:{hearts:8, rows:1,rowEvery:2,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:3},murmur:{hearts:10,peck:1,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:4},tangle:{hearts:11,pairs:1,maxPairs:2,last:2,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:4},malz:{hearts:13,peck:1,steal:1,pairs:1,maxPairs:1,ramp:0,finStart:10,finMax:15,finAdd:2.25,hit:2,bigHit:4},chick:-1},
+  normal:{label:'Normal',craww:{hearts:7, peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8}, warden:{hearts:8, peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:2,bigHit:3}, choir:{hearts:10,rows:1,rowEvery:1,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:4}, murmur:{hearts:12,peck:2,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:5}, tangle:{hearts:14,pairs:2,maxPairs:3,last:3,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:5}, malz:{hearts:16,peck:2,steal:2,pairs:1,maxPairs:2,ramp:1,finStart:8, finMax:12,finAdd:1.8,hit:3,bigHit:6}, chick:0},
+  hard:  {label:'Hard',  craww:{hearts:10,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9},warden:{hearts:11,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:3,bigHit:4},choir:{hearts:13,rows:2,rowEvery:1,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:5},murmur:{hearts:14,peck:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:6},tangle:{hearts:16,pairs:2,maxPairs:4,last:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:6},malz:{hearts:18,peck:3,steal:2,pairs:2,maxPairs:3,ramp:1,finStart:6, finMax:9, finAdd:0.9,hit:4,bigHit:6},chick:1}};
 // (chick = heart bonus for every minion fight outside the tutorial; minions from Candle Marsh on also hit half a heart softer on Easy, harder on Hard)
 let DIFF_K=(()=>{try{const v=localStorage.getItem('pipDiff');return DIFF[v]?v:'normal'}catch(e){return 'normal'}})();
 const TUT_BOARD='CAWERSTOBLIPDUGM';          // first tutorial board: CAW is easy to find
@@ -456,7 +466,12 @@ const FOE_CHAR={craww:CHAR.craww,
   wisp:{x:1290,y:785,h:215,poses:[{k:'idle',src:'wisp_side',w:201,h:269,ax:.5},{k:'attack',src:'wisp_attack',w:266,h:260,ax:.55}]},
   murmur:{x:1320,y:812,h:470,poses:[{k:'idle',src:'murmur_side',w:489,h:691,ax:.5},{k:'attack',src:'murmur_attack',w:921,h:594,ax:.62}]},
   spider:{x:1290,y:812,h:140,poses:[{k:'idle',src:'spider_side',w:270,h:203,ax:.5},{k:'attack',src:'spider_attack',w:299,h:254,ax:.5}]},
-  tangle:{x:1310,y:815,h:340,poses:[{k:'idle',src:'tangle_side',w:586,h:517,ax:.5}]}};
+  tangle:{x:1310,y:815,h:340,poses:[{k:'idle',src:'tangle_side',w:586,h:517,ax:.5}]},
+  malz:{x:1330,y:815,h:520,poses:[{k:'idle',src:'malz_side',w:446,h:602,ax:.5}]},
+  malz2:{x:1330,y:815,h:548,poses:[{k:'idle',src:'malz_lantern',w:593,h:635,ax:.55}]}};
+// Malzhaar lifts his lantern: swap to the lantern picture
+function mzLantern(){CHAR.craww=FOE_CHAR.malz2;buildRig('craww')}
+function checkMz(){if(FOE.key!=='malz'||S.mz2||S.crw<=0||S.crw>FOE.hearts)return false;S.mz2=1;mzLantern();sfx('steal');floatAt($('craww'),'The lantern!','t');return true}
 const FIGHT_BG=['orchard','marsh','chapel','glade','webwood','tower']; // fight backdrop per area
 function buildRig(id){
   const el=$(id),C=CHAR[id],s=C.h/C.poses[0].h,W=Math.max(...C.poses.map(p=>p.w))*s;
@@ -486,16 +501,16 @@ const SFX=(()=>{
   try{muted=localStorage.getItem('pipMute')==='1'}catch(e){}
   // key -> [file, volume]
   const MAP={select:['tile_tap',.45],deselect:['tile_tap',.3],click:['tile_tap',.35],shuffle:['tile_tap',.4],
-    hitBoss:['pip_hit',.8],peck:['craww_peck',.75],seal:['wax_warden_seal',.8],hush:['hollow_choir_hush',.85],hushS:['hollow_choir_hush',.45],flip:['tile_tap',.55,.7],flipS:['tile_tap',.35,.78],web:['wax_warden_seal',.5,.7],webS:['wax_warden_seal',.32,.8],hurtPip:['pip_hurt',.75],
+    hitBoss:['pip_hit',.8],peck:['craww_peck',.75],seal:['wax_warden_seal',.8],hush:['hollow_choir_hush',.85],hushS:['hollow_choir_hush',.45],flip:['tile_tap',.55,.7],flipS:['tile_tap',.35,.78],web:['wax_warden_seal',.5,.7],webS:['wax_warden_seal',.32,.8],steal:['special_tile',.75,.8,'rev'],hurtPip:['pip_hurt',.75],
     special:['special_tile',.6],gold:['special_tile',.75],heal:['special_tile',.5],shield:['special_tile',.5],poison:['special_tile',.45],
     word:['tile_tap',.6],bad:['invalid_word',.45],tick:['finisher_tick',.45],fail:['pip_hurt',.7],win:['win',.95],lose:['lose',.9]};
-  const FILES=[...new Set(Object.values(MAP).map(v=>v[0]))];
+  const FILES=[...new Set(Object.values(MAP).map(v=>v[0]))],REV=new Set(Object.values(MAP).filter(v=>v[3]==='rev').map(v=>v[0]));
   function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A();master=ac.createGain();master.gain.value=1;master.connect(ac.destination);load()}
     if(ac.state==='suspended')ac.resume();return ac}
-  function load(){FILES.forEach(f=>fetch(`sfx/${f}.mp3`).then(r=>r.arrayBuffer()).then(d=>ac.decodeAudioData(d)).then(b=>buf[f]=b).catch(()=>{}))}
+  function load(){FILES.forEach(f=>fetch(`sfx/${f}.mp3`).then(r=>r.arrayBuffer()).then(d=>ac.decodeAudioData(d)).then(b=>{buf[f]=b;if(REV.has(f)){const r=ac.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const a=b.getChannelData(ch),o=r.getChannelData(ch);for(let i=0;i<a.length;i++)o[i]=a[a.length-1-i]}buf[f+'_rev']=r}}).catch(()=>{}))}
   const unlock=()=>ctx();addEventListener('pointerdown',unlock,{once:true});addEventListener('keydown',unlock,{once:true});
-  function play(k){const m=MAP[k];if(!m||muted)return;const c=ctx();if(!c||!buf[m[0]])return;
-    const s=c.createBufferSource(),g=c.createGain();s.buffer=buf[m[0]];g.gain.value=m[1];if(m[2])s.playbackRate.value=m[2];
+  function play(k){const m=MAP[k];if(!m||muted)return;const c=ctx(),f=m[3]==='rev'?m[0]+'_rev':m[0];if(!c||!buf[f])return;
+    const s=c.createBufferSource(),g=c.createGain();s.buffer=buf[f];g.gain.value=m[1];if(m[2])s.playbackRate.value=m[2];
     if(k==='select'||k==='deselect'){s.playbackRate.value=k==='select'?1+Math.random()*.06:.9}
     s.connect(g);g.connect(master);s.start()}
   return{play:k=>{try{play(k)}catch(e){}},get muted(){return muted},set muted(v){muted=v;try{localStorage.setItem('pipMute',v?'1':'0')}catch(e){}}};
@@ -559,7 +574,7 @@ function ensureWords(){
 // ---------- state ----------
 function freshState(){
   S={tiles:TUT?[...TUT_BOARD].map(c=>newTile(c)):Array.from({length:16},()=>newTile()),sel:[],pip:pipMax()*2,crw:FOE.hearts*2,
-     shield:0,poison:0,poisonAmt:1,turn:0,phase:'player',log:TUT?'A crow chick blocks the path!':`Spell a word to strike ${FOE.the}. ${FOE.pr} ${powOf(FOE).intro} on ${ppOf(FOE)} turn.`};
+     shield:0,poison:0,poisonAmt:1,turn:0,phase:'player',log:TUT?'A crow chick blocks the path!':FOE.startLog||`Spell a word to strike ${FOE.the}. ${FOE.pr} ${powOf(FOE).intro} on ${ppOf(FOE)} turn.`};
   S.used={};S.pick=null;
   if(!TUT){fixVowels();ensureWords()}
 }
@@ -568,7 +583,7 @@ function freshState(){
 function heartsHTML(h,max,who){let o='';for(let i=0;i<max/2;i++){const k=h>=2*i+2?'full':h===2*i+1?'half':'empty';
   o+=`<img src="assets/ui_heart_${who}_${k}.webp" alt="">`}return o}
 const TB={normal:307,selected:384,pecked_grey:308,wax_sealed:362,heal:384,shield:389,poison:395,power:411,flipped:370,web_l:310,web_r:310};
-const hushImg=t=>({wax:'wax_sealed',flip:'flipped'})[t.hushed]||'pecked_grey', hushName=t=>({wax:'sealed with wax',hush:'hushed',choir:'hushed by the Choir',flip:'flipped backwards'})[t.hushed]||'pecked grey';
+const hushImg=t=>({wax:'wax_sealed',flip:'flipped',stolen:'normal'})[t.hushed]||'pecked_grey', hushName=t=>({wax:'sealed with wax',hush:'hushed',choir:'hushed by the Choir',flip:'flipped backwards',stolen:'stolen by the lantern'})[t.hushed]||'pecked grey';
 
 function render(){
   cleanWebs();
@@ -577,13 +592,13 @@ function render(){
   // more hearts than fit: Pip's stay on one row, a boss with more than 16 keeps to two rows
   {const np=Math.ceil(Math.max(pipMax()*2,S.pip+S.pip%2)/2),nb=FOE.hearts,per=nb>16?Math.ceil(nb/2):8;$('pipH').style.setProperty('--hh',(np>8?Math.floor(40*8/np):40)+'px');$('crwH').style.setProperty('--hh',(per>8?Math.floor(40*8/per):40)+'px')}$('crwH').setAttribute('aria-label',`${FOE.The} has ${fmtH(Math.max(0,S.crw))} hearts`);
   $('pipS').innerHTML=S.shield?`<span class="chip sh">Shield ×${S.shield}</span>`:'';
-  $('crwS').innerHTML=(S.poison?`<span class="chip po">Poisoned, ${S.poison} turns</span>`:'')+(TUT?'':`<span class="chip">${DIFF[DIFF_K].label}</span>`);
+  $('crwS').innerHTML=(S.poison?`<span class="chip po">Poisoned, ${S.poison} turns</span>`:'')+(S.mz2?'<span class="chip">Lantern lifted</span>':'')+(TUT?'':`<span class="chip">${DIFF[DIFF_K].label}</span>`);
   showLog(S.log);
   if(BYLEN.length&&S.phase==='player'){const n=longestLen();$('hint').textContent=n?(revealK===LONG.key?`Longest word here: ${LONG.w.toUpperCase()}`:`Longest word here: ${n} letters`):'No words here. Try a shuffle'}else $('hint').textContent='';
   $('board').innerHTML=S.tiles.map((t,i)=>{
     const used=S.sel.includes(i),pw=t.web?partnerOf(i):-1,img=t.hushed?hushImg(t):used?'selected':pw>=0?(pw>i?'web_l':'web_r'):t.sp?t.sp.k:'normal';
-    const cls=[TUT&&TUT.step==='special'&&t.sp?'tut-glow':'','tile',t.hushed?'hushed':'',t.hushed==='flip'?'h-flip':'',pw>=0?'webbed':'',used?'used':'',t.sp?'sp-'+t.sp.k:'',t.sp&&t.sp.strong?'strong':'',t.fresh?'new':'',t.guard?'guard':''].join(' ');
-    return `<button class="${cls}" data-i="${i}" role="gridcell" aria-label="${faceOf(t)}${t.hushed?' '+hushName(t):''}${pw>=0?' webbed to '+faceOf(S.tiles[pw]):''}${t.sp?' '+t.sp.k+' tile':''}${used?' in your word':''}" ${t.hushed?'aria-disabled="true"':''}><img class="tb" src="assets/tiles_${img}.webp" alt="" style="width:${Math.round(100*TB[img]/307)}px"><span class="ch">${faceOf(t)}</span><span class="v">${VAL[t.ch]}</span></button>`}).join('');
+    const cls=[TUT&&TUT.step==='special'&&t.sp?'tut-glow':'','tile',t.hushed?'hushed':'',t.hushed==='flip'?'h-flip':'',t.hushed==='stolen'?'h-stolen':'',pw>=0?'webbed':'',used?'used':'',t.sp?'sp-'+t.sp.k:'',t.sp&&t.sp.strong?'strong':'',t.fresh?'new':'',t.guard?'guard':''].join(' ');
+    return `<button class="${cls}" data-i="${i}" role="gridcell" aria-label="${t.hushed==='stolen'?'Empty,':faceOf(t)}${t.hushed?' '+hushName(t):''}${pw>=0?' webbed to '+faceOf(S.tiles[pw]):''}${t.sp?' '+t.sp.k+' tile':''}${used?' in your word':''}" ${t.hushed?'aria-disabled="true"':''}><img class="tb" src="assets/tiles_${img}.webp" alt="" style="width:${Math.round(100*TB[img]/307)}px"><span class="ch">${faceOf(t)}</span><span class="v">${VAL[t.ch]}</span></button>`}).join('');
   S.tiles.forEach(t=>t.fresh=0);$('board').classList.toggle('picking',!!S.pick);drawRelBar();
   const w=curWord(),gap=webGap(S.sel),ok=w.length>=3&&DICT.has(w)&&!gap;
   const word=$('word');word.className=w?(ok?'ok':'bad'):'';
@@ -620,7 +635,7 @@ function anim(el,c){el.classList.remove(c);void el.offsetWidth;el.classList.add(
 // ---------- input ----------
 $('board').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b||busy||S.phase!=='player')return;toggle(+b.dataset.i)});
 $('word').addEventListener('click',()=>{if(!busy&&S.sel.length){S.sel.pop();sfx('deselect');render()}});
-function toggle(i){const t=S.tiles[i];if(S.pick){pickTile(i);return}if(t.hushed){S.log=t.hushed==='choir'?'The Hollow Choir hushed that row. Spell a 5 letter word to crack a mask and free it.':t.hushed==='flip'?`That tile is flipped backwards. Spell a word with ${faceOf(t)} in it to turn it back, or wait ${t.ht>1?'two rounds':'a round'}.`:'That tile is '+hushName(t)+'. It comes back after '+FOE.poss+' next turn.';render();return}
+function toggle(i){const t=S.tiles[i];if(S.pick){pickTile(i);return}if(t.hushed){S.log=t.hushed==='choir'?'The Hollow Choir hushed that row. Spell a 5 letter word to crack a mask and free it.':t.hushed==='stolen'?`Malzhaar's lantern took that letter. A new one comes back in ${t.ht>1?'two rounds':'a round'}.`:t.hushed==='flip'?`That tile is flipped backwards. Spell a word with ${faceOf(t)} in it to turn it back, or wait ${t.ht>1?'two rounds':'a round'}.`:'That tile is '+hushName(t)+'. It comes back after '+FOE.poss+' next turn.';render();return}
   const k=S.sel.indexOf(i);if(k>=0){S.sel.splice(k,1);sfx('deselect')}else{S.sel.push(i);sfx('select');const p=partnerOf(i);if(p>=0&&!S.sel.includes(p))S.log=`${faceOf(t)} is webbed to ${faceOf(S.tiles[p])}. Use both in your word, or neither.`}render()}
 addEventListener('keydown',e=>{
   if(!$('settings').hidden){if(e.key==='Escape')closeSet();return}
@@ -667,6 +682,7 @@ async function attack(){
   if(w.length>=5){const rs=S.tiles.map((t,i)=>t.hushed==='choir'?i>>2:-1).filter(r=>r>=0);if(rs.length){const r=rs[0];S.tiles.forEach((t,i)=>{if(i>>2===r&&t.hushed==='choir'){t.hushed=0;t.fresh=1}});S.log+=' A mask cracks and the row is free!';S.last+=' A mask cracks and the row is free!';floatAt($('craww'),'Crack!','t')}}
   {const back=S.tiles.filter(t=>t.hushed==='flip'&&usedL.has(t.ch));if(back.length){back.forEach(t=>{t.hushed=0;t.ht=0;t.fresh=1});const m=` ${back.map(faceOf).join(' and ')} ${back.length>1?'turn':'turns'} back around.`;S.log+=m;S.last+=m}}
   if(snapped){S.log+=' The web snaps.';S.last+=' The web snaps.'}
+  if(checkMz()){S.log+=' Malzhaar lifts his lantern!';S.last+=' Malzhaar lifts his lantern!'}
   S.sel=[];fixVowels();ensureWords();if(TUT&&!TUT.longDone)plantLong(fresh);render();
   await sleep(700);
   if(S.crw<=0){busy=false;return startFinisher()}
@@ -681,12 +697,12 @@ async function shuffle(){
 async function crawwTurn(){
   S.phase='craww';render();S.turn++;
   if(S.poison){const p=S.poisonAmt;S.crw-=p;S.poison--;floatAt($('craww'),'−'+fmtH(p)+' ♥ poison','g');sfx('poison');face('craww','hurt',650);act('craww','hit');render();await sleep(800);
-    if(S.crw<=0){S.phase='player';busy=false;return startFinisher()}}
+    if(S.crw<=0){S.phase='player';busy=false;return startFinisher()}checkMz()}
   // last round's grey tiles recover
-  S.tiles.forEach(t=>{if(t.hushed&&t.hushed!=='choir'){if((t.ht||1)>1)t.ht--;else{t.hushed=0;t.ht=0;t.fresh=1}}});
+  S.tiles.forEach(t=>{if(t.hushed&&t.hushed!=='choir'){if((t.ht||1)>1)t.ht--;else{if(t.hushed==='stolen')t.ch=bagArr[rnd(bagArr.length)];t.hushed=0;t.ht=0;t.fresh=1}}});
   S.tiles.forEach(t=>{if(t.web){if((t.wt||1)>1)t.wt--;else{t.web=0;t.wt=0;t.fresh=1}}}); // a Choir row stays hushed until a mask cracks
   const big=S.turn%FOE.bigEvery===0;let hit=(big?FOE.bigHit:FOE.hit)+Math.floor((S.turn-1)/2)*(FOE.ramp||0);
-  const P=powOf(FOE);
+  const P=FOE.key==='malz'?mzPow():powOf(FOE);
   face('craww','attack',700);act('craww','atk');sfx('swoosh');await sleep(270);if(P.hitSfx)sfx(P.hitSfx);
   if(S.shield){S.shield--;sfx('block');floatAt($('pip'),'Blocked','t');face('pip','happy',700);S.log=(S.last||'')+` ${FOE.The} ${P.miss}.`}
   else{if(TUT)hit=Math.max(0,Math.min(hit,S.pip-1));if(relicOn('silk')&&hit>1){hit=Math.ceil(hit/2);useRelic('silk');floatAt($('pip'),'Silk halves it','t')}S.pip-=hit;sfx('hurtPip');face('pip','hurt',700);act('pip','hit');floatAt($('pip'),'−'+fmtH(hit)+' ♥');S.log=(S.last||'')+(big?` ${FOE.The} ${P.big} for ${fmtH(hit)} ${hit>2?'hearts':'heart'}!`:` ${FOE.The} ${P.hit} for ${fmtH(hit)} ${hit>2?'hearts':'heart'}.`)}
@@ -695,16 +711,16 @@ async function crawwTurn(){
   // peck tiles grey
   const c=S.tiles.map((t,i)=>i).filter(i=>!S.tiles[i].sp&&!S.tiles[i].hushed&&!S.tiles[i].keep&&!S.tiles[i].guard&&!S.tiles[i].web);
   let picked=[],pairs=[];
-  if(FOE.rows){const hr=new Set(S.tiles.map((t,i)=>t.hushed==='choir'?i>>2:-1).filter(r=>r>=0));
+  if(P.mark==='choir'){const hr=new Set(S.tiles.map((t,i)=>t.hushed==='choir'?i>>2:-1).filter(r=>r>=0));
     if(hr.size<FOE.rows&&S.turn%(FOE.rowEvery||1)===0){const free=[0,1,2,3].filter(r=>!hr.has(r)),r=free[rnd(free.length)];picked=c.filter(i=>i>>2===r)}}
   else if(P.mark==='web'){const have=S.tiles.filter(t=>t.web).length/2;let n=Math.min(FOE.pairs||1,(FOE.maxPairs||1)-have);
     while(n-->0){const opts=c.filter(i=>i%4<3&&c.includes(i+1));if(!opts.length)break;const i=opts[rnd(opts.length)];pairs.push([i,i+1]);c.splice(c.indexOf(i),1);c.splice(c.indexOf(i+1),1)}
     pairs.forEach(([a,b])=>{S.tiles[a].web=S.tiles[b].id;S.tiles[b].web=S.tiles[a].id;S.tiles[a].wt=S.tiles[b].wt=FOE.last||1})}
-  else for(let k=0;k<FOE.peck&&c.length;k++)picked.push(c.splice(rnd(c.length),1)[0]);
-  picked.forEach(i=>{S.tiles[i].hushed=P.mark;S.tiles[i].ht=FOE.last||1});
+  else{const n=P.mark==='stolen'?FOE.steal:FOE.peck;for(let k=0;k<n&&c.length;k++)picked.push(c.splice(rnd(c.length),1)[0])}
+  picked.forEach(i=>{S.tiles[i].hushed=P.mark;S.tiles[i].ht=P.mark==='flip'||P.mark==='stolen'?(FOE.last||1):1});
   if(picked.length){if(P.powSfx==='flip'||P.powSfx==='flipS')[0,80,160].forEach(t=>setTimeout(()=>sfx(P.powSfx),120+t));else setTimeout(()=>sfx(P.powSfx),120)}
   if(pairs.length){setTimeout(()=>sfx(P.powSfx),120);S.log+=` ${FOE.pr} ${P.does(pairs.map(([a,b])=>faceOf(S.tiles[a])+' and '+faceOf(S.tiles[b])).join(', and '),pairs.length)}.`}
-  if(picked.length)S.log+=` ${FOE.pr} ${P.does(picked.map(i=>faceOf(S.tiles[i])).join(' and '),picked.length)}.`;S.last='';
+  if(picked.length)S.log+=` ${FOE.pr} ${P.mark==='choir'&&FOE.key==='malz'?'hushes a whole row. Spell a 5 letter word to free it':P.does(picked.map(i=>faceOf(S.tiles[i])).join(' and '),picked.length)}.`;S.last='';
   ensureWords();S.phase='player';busy=false;render();picked.concat(pairs.flat()).forEach(i=>$('board').children[i]?.classList.add('peck'));snap();
   if(TUT)tutAfterFoe();
 }
@@ -757,7 +773,8 @@ function endGame(won){if(SCREEN)return;
     warden:['His wax helm cracks and the seal drops from his bell. It now hangs in your rune tower as a relic.','The Wax Warden wins this round. Spell around his sealed tiles and save shields for his big slam every third turn.'],
     choir:['The masks fall silent and one drops at your feet. It now hangs in your rune tower as a relic.','The Hollow Choir wins this round. Spell 5 letter words to crack masks and free the hushed rows.'],
     murmur:['Her paper veil tears and a little hand mirror slips out of the folds. It now hangs in your rune tower as a relic.','Mother Murmur wins this round. Spell words with your flipped letters to turn them back, and save shields for her scream every third turn.'],
-    tangle:['Tangle curls up and a strand of silver silk floats free. It now hangs in your rune tower as a relic.','Tangle wins this round. Use webbed letters as a pair or leave both, and save shields for its drop every third turn.']}[FOE.key];
+    tangle:['Tangle curls up and a strand of silver silk floats free. It now hangs in your rune tower as a relic.','Tangle wins this round. Use webbed letters as a pair or leave both, and save shields for its drop every third turn.'],
+    malz:['The lantern shatters and every stolen word flies home. Pip\'s friends can speak again. You finished the demo!','Malzhaar wins this round. Crack his hushed rows with 5 letter words, and keep a shield for when he lifts the lantern.']}[FOE.key];
   $('endP').textContent=won?(END?END[0]:'One more stop cleared on the way through '+AREAS[STOPS[CUR_STOP]?.a??0].name+'.'):(END?END[1]:FOE.The+' wins this round. Try longer words for bigger hits.');
   $('end').hidden=false;setTimeout(()=>(won&&CUR_STOP!=null?$('endMap'):$('again')).focus(),50);
 }
@@ -851,10 +868,10 @@ const STOPS=[
   {a:4,x:1335,y:612,fight:"spider",hearts:9},
   {a:4,x:1235,y:532,fight:"spider",hearts:10},
   {a:4,x:1301,y:454,boss:1,fight:"tangle"},
-  {a:5,x:1422,y:270,boss:1,mz:1}];
+  {a:5,x:1422,y:270,boss:1,mz:1,fight:"malz"}];
 // the route Pip walks, traced along the painted path (stops sit on it; i = index of the first point in each area)
 const ROUTE=[[285, 812], [330, 792], [375, 743], [335, 690], [308, 600], [306, 500], [318, 438], [328, 400], [371, 426], [410, 429], [472, 444], [524, 459], [551, 505], [543, 531], [500, 561], [472, 598], [480, 628], [509, 652], [532, 663], [590, 660], [644, 652], [690, 642], [728, 628], [775, 598], [764, 572], [747, 547], [718, 515], [708, 498], [727, 478], [771, 462], [825, 454], [878, 466], [945, 490], [987, 534], [990, 579], [970, 618], [912, 690], [906, 740], [940, 780], [985, 798], [1073, 795], [1160, 785], [1229, 790], [1285, 773], [1343, 727], [1374, 685], [1335, 612], [1300, 590], [1235, 532], [1225, 499], [1261, 477], [1301, 454], [1345, 425], [1393, 420], [1440, 385], [1452, 352], [1415, 318], [1410, 298], [1422, 270]];
-const OPEN_AREAS=5; // Crow's Orchard, Candle Marsh, Echo Chapel, Paper Glade, Webwood: each opens once the boss before it is beaten
+const OPEN_AREAS=6; // every area, ending at Malzhaar's tower: each opens once the boss before it is beaten
 const ROUTE_AREA_END=[9,20,30,42,51,58]; // last route point of each area (its boss stop)
 const bossStop=k=>STOPS.findIndex(s=>s.boss&&s.a===k);
 const areaOpen=k=>k<OPEN_AREAS&&(k===0||PROG.cleared>bossStop(k-1));
@@ -901,7 +918,8 @@ function stopInfo(i){const s=STOPS[i];
   if(s.fight==='wisp')return'A page wisp drifts across the path and flips a letter backwards.';
   if(s.fight==='murmur')return'Mother Murmur flips your letters backwards. Spell a word with a flipped letter to turn it back.';
   if(s.fight==='spider')return'A spiderling drops from the trees and webs two letters together.';
-  if(s.fight==='tangle')return'Tangle webs your letters into pairs. Use both in one word, or neither.';return''}
+  if(s.fight==='tangle')return'Tangle webs your letters into pairs. Use both in one word, or neither.';
+  if(s.fight==='malz')return'Malzhaar uses every boss power, then lifts his lantern to steal your letters.';return''}
 function drawMap(){
   const W=$('stops');W.innerHTML='';
   AREAS.forEach((A,k)=>{const d=document.createElement('div');d.className='area'+(areaOpen(k)?'':' locked');d.style.left=A.x+'px';d.style.top=A.y+'px';d.textContent=A.name;W.appendChild(d)});
@@ -1000,7 +1018,7 @@ async function loadWords(){
   const text=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
   const arr=text.split('\n');DICT=new Set(arr);SHORT=arr.filter(w=>w.length<=5);BYLEN=arr.filter(w=>w.length>=3).sort((a,b)=>b.length-a.length);
 }
-function preload(){const srcs=[...document.querySelectorAll('#stage img')].map(i=>i.src).concat(['title_shot5','logo_lettered','intro_1','intro_2','intro_3','intro_4','intro_5','hub_rune_tower_v2','relic_feather','map','map_stop_locked','map_stop_cleared','map_stop_current','map_stop_boss','ui2_toggle_on','ui2_toggle_off','ui2_relic_slot'].map(k=>`assets/${k}.webp`)).concat(['chick_side','chick_attack','craww_side','drip_side','drip_attack','warden_side','marsh','relic_seal','shard_side','choir_side','chapel','relic_mask','wisp_side','wisp_attack','murmur_side','murmur_attack','glade','relic_mirror','spider_side','spider_attack','tangle_side','webwood','relic_silk'].map(k=>`assets/${k}.webp`)).concat(Object.keys(TB).map(k=>`assets/tiles_${k}.webp`),['empty','half','full'].flatMap(k=>[`assets/ui_heart_pip_${k}.webp`,`assets/ui_heart_boss_${k}.webp`]));
+function preload(){const srcs=[...document.querySelectorAll('#stage img')].map(i=>i.src).concat(['title_shot5','logo_lettered','intro_1','intro_2','intro_3','intro_4','intro_5','hub_rune_tower_v2','relic_feather','map','map_stop_locked','map_stop_cleared','map_stop_current','map_stop_boss','ui2_toggle_on','ui2_toggle_off','ui2_relic_slot'].map(k=>`assets/${k}.webp`)).concat(['chick_side','chick_attack','craww_side','drip_side','drip_attack','warden_side','marsh','relic_seal','shard_side','choir_side','chapel','relic_mask','wisp_side','wisp_attack','murmur_side','murmur_attack','glade','relic_mirror','spider_side','spider_attack','tangle_side','webwood','relic_silk','malz_side','malz_lantern','tower'].map(k=>`assets/${k}.webp`)).concat(Object.keys(TB).map(k=>`assets/tiles_${k}.webp`),['empty','half','full'].flatMap(k=>[`assets/ui_heart_pip_${k}.webp`,`assets/ui_heart_boss_${k}.webp`]));
   return Promise.all(srcs.map(s=>new Promise(r=>{const i=new Image();i.onload=i.onerror=r;i.src=s})))}
 function start(data){
   Promise.all([loadWords(),preload()]).then(()=>{
@@ -1009,7 +1027,7 @@ function start(data){
     const f=data&&data.v===2?data.fight:null;
     if(f&&f.S&&f.S.tiles&&f.S.tiles.length===16&&FOES[f.foe]){
       CUR_STOP=data.cur??null;setFoe(f.foe);FOE.hearts=f.hearts||FOE.hearts;showScreen(null);
-      S=f.S;uid=f.uid||1000;S.phase='player';S.sel=[];$('loading').remove();resetPuppets();render();snap();return}
+      S=f.S;uid=f.uid||1000;S.phase='player';S.sel=[];if(S.mz2)mzLantern();$('loading').remove();resetPuppets();render();snap();return}
     const k=data&&data.v===2?data.screen:null;
     if(k==='intro')startIntro();else if(k==='hub'||k==='map')showScreen(k);else if(data&&data.v===2&&data.cur!=null)showScreen('map');else showScreen('title');
     $('loading').remove();snap();
